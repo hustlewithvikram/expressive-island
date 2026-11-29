@@ -69,7 +69,7 @@ jobs:
               -f event=workflow_dispatch \
               -F per_page=50 \
               --jq ".workflow_runs[]
-                | select(.head_sha == \"$GITHUB_SHA\" and .created_at >= \"$STARTED_AT\")
+                | select(.head_sha == \"$RELEASE_SOURCE_SHA\" and .created_at >= \"$STARTED_AT\")
                 | .id" | head -n 1
           }
 
