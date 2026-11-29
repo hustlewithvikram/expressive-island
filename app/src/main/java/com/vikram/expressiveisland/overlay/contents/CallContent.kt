@@ -490,6 +490,7 @@ fun MiniCallContent(
     onCall: OnCall?,
     heightDp: Int,
     notchGapDp: Int,
+    sideWidthDp: Int,
     incoming: Boolean,
     onAction: (IslandAction) -> Unit,
 ) {
@@ -525,78 +526,91 @@ fun MiniCallContent(
         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (call.showPhoto) {
-            if (photo != null) {
-                Image(
-                    bitmap = photo,
-                    contentDescription = "Caller photo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(avatarSize).clip(CircleShape),
-                )
-            } else {
-                IconBadge(event = event, badgeSize = avatarSize, iconSize = 18.dp)
+        if (sideWidthDp > 0) {
+            // Equal-width slots keep the physical notch centred between the caller and controls,
+            // regardless of whether the right side contains one button, two buttons or a timer.
+            Box(
+                modifier = Modifier.width(sideWidthDp.dp).fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (call.showPhoto) {
+                    if (photo != null) {
+                        Image(
+                            bitmap = photo,
+                            contentDescription = "Caller photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(avatarSize).clip(CircleShape),
+                        )
+                    } else {
+                        IconBadge(event = event, badgeSize = avatarSize, iconSize = 18.dp)
+                    }
+                }
             }
-        }
 
-        // This fixed spacer is the notch's exclusion zone. Unlike a weighted spacer it cannot
-        // collapse to zero when one side is hidden or when the pill is measured tightly.
-        if (call.showPhoto || showTrailing) {
             Spacer(modifier = Modifier.width(notchGapDp.dp))
-        }
 
-        when {
-            showIncomingActions -> {
-                if (answer != null) {
-                    val fill = call.incomingAnswerColor.resolve()
-                    MiniCallActionButton(
-                        icon = Icons.Rounded.Call,
-                        description = "Answer",
-                        container = fill,
-                        content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
-                        onClick = { onAction(answer) },
-                    )
-                }
-                if (hangUp != null) {
-                    val fill = call.incomingHangUpColor.resolve()
-                    if (answer != null) Spacer(modifier = Modifier.width(8.dp))
-                    MiniCallActionButton(
-                        icon = Icons.Rounded.CallEnd,
-                        description = "Decline",
-                        container = fill,
-                        content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
-                        onClick = { onAction(hangUp) },
-                    )
+            Box(
+                modifier = Modifier.width(sideWidthDp.dp).fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    when {
+                        showIncomingActions -> {
+                            if (answer != null) {
+                                val fill = call.incomingAnswerColor.resolve()
+                                MiniCallActionButton(
+                                    icon = Icons.Rounded.Call,
+                                    description = "Answer",
+                                    container = fill,
+                                    content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
+                                    onClick = { onAction(answer) },
+                                )
+                            }
+                            if (hangUp != null) {
+                                val fill = call.incomingHangUpColor.resolve()
+                                MiniCallActionButton(
+                                    icon = Icons.Rounded.CallEnd,
+                                    description = "Decline",
+                                    container = fill,
+                                    content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
+                                    onClick = { onAction(hangUp) },
+                                )
+                            }
+                        }
+                        showOutgoingAction -> {
+                            val fill = call.hangUpColor.resolve()
+                            MiniCallActionButton(
+                                icon = Icons.Rounded.CallEnd,
+                                description = "Cancel call",
+                                container = fill,
+                                content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
+                                onClick = { onAction(hangUp!!) },
+                            )
+                        }
+                        showDuration -> {
+                            Text(
+                                text = duration!!,
+                                color = LocalContentColor.current,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
                 }
             }
-            showOutgoingAction -> {
-                val fill = call.hangUpColor.resolve()
-                MiniCallActionButton(
-                    icon = Icons.Rounded.CallEnd,
-                    description = "Cancel call",
-                    container = fill,
-                    content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
-                    onClick = { onAction(hangUp!!) },
+        } else {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Call,
+                    contentDescription = "Call",
+                    tint = LocalContentColor.current,
+                    modifier = Modifier.size(18.dp),
                 )
-            }
-            showDuration -> {
-                Text(
-                    text = duration!!,
-                    color = LocalContentColor.current,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-            !call.showPhoto -> {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Call,
-                        contentDescription = "Call",
-                        tint = LocalContentColor.current,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
             }
         }
     }
