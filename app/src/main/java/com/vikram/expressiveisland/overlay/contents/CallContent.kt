@@ -422,10 +422,16 @@ fun CallExpandedContent(
                         it.label.contains("resume", ignoreCase = true)
                 }
                 CallControlButton(
-                    icon = if (previewHeld || holdAction?.label?.contains("resume", true) == true) {
-                        Icons.Rounded.PlayArrow
-                    } else Icons.Rounded.Pause,
-                    label = if (previewHeld || holdAction?.label?.contains("resume", true) == true) "Resume" else "Hold",
+                    icon = when {
+                        previewHeld || holdAction?.label?.contains("resume", true) == true -> Icons.Rounded.PlayArrow
+                        !isPreview && holdAction == null -> Icons.Rounded.OpenInNew
+                        else -> Icons.Rounded.Pause
+                    },
+                    label = when {
+                        previewHeld || holdAction?.label?.contains("resume", true) == true -> "Resume"
+                        !isPreview && holdAction == null -> "Dialer"
+                        else -> "Hold"
+                    },
                     active = previewHeld || holdAction?.label?.contains("resume", true) == true,
                     activeColor = activeFill,
                     modifier = Modifier.weight(1f),
@@ -707,9 +713,9 @@ internal fun callExpandedExtraDp(showHangUp: Boolean): Int =
     CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_TOGGLE_DP +
         if (showHangUp) CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_HANGUP_DP else 0
 
-private const val CALL_EXPANDED_ROW_GAP_DP = 10
-private const val CALL_EXPANDED_TOGGLE_DP = 58
-private const val CALL_EXPANDED_HANGUP_DP = 48
+private const val CALL_EXPANDED_ROW_GAP_DP = 12
+private const val CALL_EXPANDED_TOGGLE_DP = 64
+private const val CALL_EXPANDED_HANGUP_DP = 52
 
 
 
