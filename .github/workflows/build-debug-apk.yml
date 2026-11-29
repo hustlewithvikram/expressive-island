@@ -101,32 +101,69 @@ jobs:
           TITLE="Expressive Island Debug — Build #${GITHUB_RUN_NUMBER} (${BRANCH} · ${SHORT_SHA})"
           COMMIT_SUBJECT="$(git log -1 --pretty=%s "$GITHUB_SHA")"
 
+          # Build a release-relative changelog. Never read historical entries from
+          # changelog.json here: the rolling debug release should describe only work
+          # committed after the latest stable release tag.
           CHANGELOG="$(python3 - <<'PY'
-          import json
-          from pathlib import Path
+          import re
+          import subprocess
 
-          entries = json.loads(Path("app/src/main/assets/changelog.json").read_text(encoding="utf-8"))
-          sections = (
-              ("Features Added", lambda item: not item.lower().startswith(("improved ", "updated ", "refined ", "optimized "))),
-              ("Features Improved", lambda item: item.lower().startswith(("improved ", "updated ", "refined ", "optimized "))),
-              ("Bugs Fixed", None),
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          tags = git("tag", "--list", "[0-9]*", "--sort=-version:refname").splitlines()
+          base_tag = next((tag for tag in tags if re.fullmatch(r"v?\d+\.\d+\.\d+", tag)), None)
+          if not base_tag:
+              raise SystemExit("No reachable stable version tag found; refusing to include the entire repository history.")
+
+          raw = git("log", "--no-merges", "--format=%s", f"{base_tag}..HEAD")
+          subjects = []
+          seen = set()
+          ignored = re.compile(
+              r"\b(import|syntax|compil(e|ation)|gradle|build|lint|format(ting)?|"
+              r"whitespace|typo|merge|revert|chore|ci|workflow|dependency bump|"
+              r"fix (the )?(build|compilation|import|syntax)|correct .*api arguments)\b",
+              re.IGNORECASE,
           )
+          for line in raw.splitlines():
+              subject = re.sub(r"\s+", " ", line).strip()
+              normalized = subject.casefold()
+              if not subject or normalized in seen or ignored.search(subject):
+                  continue
+              # Skip commits that are clearly implementation plumbing rather than
+              # a behaviour or interface change users would notice.
+              if re.match(r"^(wire|pass|expose internal|add missing import|update comment)\b", subject, re.I):
+                  continue
+              seen.add(normalized)
+              subjects.append(subject)
 
-          for entry in entries:
-              print(f"### {entry.get('version', 'Unversioned')} — {entry.get('description', '').strip()}")
-              features = entry.get("features", [])
-              fixes = entry.get("bugfixes", [])
-              added = [item for item in features if sections[0][1](item)]
-              improved = [item for item in features if sections[1][1](item)]
-              improved.extend(item for item in fixes if item.lower().startswith(("improved ", "updated ", "refined ", "optimized ")))
-              bugfixes = [item for item in fixes if item not in improved]
+          groups = {
+              "Features Added": [],
+              "Features Improved": [],
+              "Bugs Fixed": [],
+          }
+          for subject in subjects:
+              lower = subject.lower()
+              if re.match(r"^(add|introduce|implement|support|enable|create|restore|expose)\b", lower):
+                  groups["Features Added"].append(subject)
+              elif re.match(r"^(fix|prevent|resolve|repair|correct)\b", lower):
+                  groups["Bugs Fixed"].append(subject)
+              elif re.match(r"^(improve|refine|polish|align|match|separate|keep|preserve|render|size|redesign|redesigned|update|handle|refresh|clip|style|make|allow|retain|avoid)\b", lower):
+                  groups["Features Improved"].append(subject)
 
-              for title, items in (("Features Added", added), ("Features Improved", improved), ("Bugs Fixed", bugfixes)):
-                  if items:
-                      print(f"\n**{title}**")
-                      for item in items:
-                          print(f"- {item}")
+          print(f"## Changes since {base_tag}")
+          print()
+          printed = False
+          for heading, items in groups.items():
+              if not items:
+                  continue
+              print(f"**{heading}**")
+              for item in items:
+                  print(f"- {item[0].upper() + item[1:]}")
               print()
+              printed = True
+          if not printed:
+              print("No user-facing changes have been detected since the latest stable release.")
           PY
           )"
 
@@ -145,7 +182,7 @@ jobs:
           ${CHANGELOG}
 
           ---
-          This is a rolling debug channel. Every successful run replaces the attached APK with the newest signed debug build. The full version history above is read from the app's changelog asset, so earlier entries remain included in every build.
+          This is a rolling debug channel. Every successful run replaces the attached APK with the newest signed debug build. The changelog above is generated from commits after the latest stable release tag, so already-released features are not repeated.
           EOF
           )"
 
