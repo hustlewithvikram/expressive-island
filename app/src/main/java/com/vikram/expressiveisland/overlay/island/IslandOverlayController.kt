@@ -484,7 +484,6 @@ class IslandOverlayController(private val context: Context) {
     private var touchDownY = 0f
     private var touchDownTime = 0L
     private var shadeSwipeTriggered = false
-    private var previewCollapseSwipeTriggered = false
 
     // The installed OnComputeInternalInsetsListener (a reflection Proxy), kept so it can be removed.
     private var insetsListener: Any? = null
@@ -806,42 +805,27 @@ class IslandOverlayController(private val context: Context) {
                         touchDownY = event.rawY
                         touchDownTime = SystemClock.uptimeMillis()
                         shadeSwipeTriggered = false
-                        previewCollapseSwipeTriggered = false
                         false
                     }
 
                     MotionEvent.ACTION_MOVE -> {
                         val dy = event.rawY - touchDownY
                         val elapsed = SystemClock.uptimeMillis() - touchDownTime
-                        when {
-                            previewPinned && previewExpanded &&
-                                    -dy >= PREVIEW_COLLAPSE_SWIPE_DISTANCE_DP * density -> {
-                                if (!previewCollapseSwipeTriggered) {
-                                    previewCollapseSwipeTriggered = true
-                                    previewExpanded = false
-                                    expanded = false
-                                    forcedExpanded.value = false
-                                    IslandPreviewBus.setExpandedPreview(false)
-                                    syncWindowSize()
-                                }
-                                true
-                            }
-
-                            !shadeSwipeTriggered &&
-                                    dy >= SHADE_SWIPE_DISTANCE_DP * density &&
-                                    elapsed <= SHADE_SWIPE_MAX_TIME_MS -> {
-                                shadeSwipeTriggered = openNotificationShade()
-                                shadeSwipeTriggered
-                            }
-
-                            else -> shadeSwipeTriggered || previewCollapseSwipeTriggered
+                        // Swipe-up collapse belongs to DynamicIsland/Compose so the shell
+                        // can finish its morph before this controller shrinks the overlay window.
+                        // This listener only handles the notification-shade pull gesture.
+                        if (!shadeSwipeTriggered &&
+                            dy >= SHADE_SWIPE_DISTANCE_DP * density &&
+                            elapsed <= SHADE_SWIPE_MAX_TIME_MS
+                        ) {
+                            shadeSwipeTriggered = openNotificationShade()
                         }
+                        shadeSwipeTriggered
                     }
 
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        val handled = shadeSwipeTriggered || previewCollapseSwipeTriggered
+                        val handled = shadeSwipeTriggered
                         shadeSwipeTriggered = false
-                        previewCollapseSwipeTriggered = false
                         handled
                     }
 
@@ -853,17 +837,9 @@ class IslandOverlayController(private val context: Context) {
                             syncWindowSize()
                             true
                         } else if (expanded && callSurface && phoneSettings.collapseOnOutsideTouch) {
-                            if (previewPinned) {
-                                // Keep the settings preview's forced geometry in sync with its
-                                // interactive mini-pill state when the user taps outside it.
-                                previewExpanded = false
-                                expanded = false
-                                forcedExpanded.value = false
-                                IslandPreviewBus.setExpandedPreview(false)
-                                syncWindowSize()
-                            } else {
-                                collapseRequest.value++
-                            }
+                            // Request a Compose state transition. Never shrink the overlay here:
+                            // onExpandedChanged keeps the larger window until the morph completes.
+                            collapseRequest.value++
                             true
                         } else if (previewPinned) {
                             false
@@ -2725,6 +2701,17 @@ class IslandOverlayController(private val context: Context) {
 
                     if (!expanded && !overlayHidden) {
                         if (!showNextDeferredExpandedEvent()) syncWindowSize()
+                    }
+
+                    // Commit the settings-preview collapsed state only after the same animation
+                    // window has elapsed. Publishing it earlier makes observePreviewPin resize
+                    // the overlay while Compose is still drawing the expanded card.
+                    if (!expanded && previewPinned && currentEvent.value?.id == -1L &&
+                        currentEvent.value?.call != null
+                    ) {
+                        previewExpanded = false
+                        forcedExpanded.value = false
+                        IslandPreviewBus.setExpandedPreview(false)
                     }
                 }
 
