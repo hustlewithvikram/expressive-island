@@ -367,12 +367,13 @@ internal fun DynamicIsland(
     val miniCallWidthPercent = if (callTiny) {
         val options = shownEvent?.call
         val photoWidthDp = if (options?.showPhoto == true) (collapsed.heightDp - 12).coerceAtLeast(18) else 0
+        val miniActions = shownEvent?.actions.orEmpty()
         val miniActionCount = when {
             callIncoming && options?.showActions == true ->
-                (if (shownEvent.actions.any { it.answer }) 1 else 0) +
-                    (if (shownEvent.actions.any { it.destructive || !it.answer }) 1 else 0)
+                (if (miniActions.any { it.answer }) 1 else 0) +
+                    (if (miniActions.any { it.destructive || !it.answer }) 1 else 0)
             displayedCall?.outgoing == true && options?.showActions == true &&
-                shownEvent.actions.any { it.destructive || !it.answer } -> 1
+                miniActions.any { it.destructive || !it.answer } -> 1
             else -> 0
         }
         val miniActionsWidthDp = if (miniActionCount > 0) miniActionCount * 40 + (miniActionCount - 1) * 4 else 0
@@ -512,7 +513,7 @@ internal fun DynamicIsland(
 
             emptyPill -> 0
 
-            isCall && shownEvent?.call?.incomingExpandedLayout == true &&
+            isCall && !callTiny && shownEvent?.call?.incomingExpandedLayout == true &&
                     callIncoming && shownEvent.call.showActions && shownEvent.actions.isNotEmpty() ->
                 com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp()
 
