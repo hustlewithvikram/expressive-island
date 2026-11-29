@@ -49,6 +49,7 @@ import com.vikram.expressiveisland.core.IslandPreviewCategory
 import com.vikram.expressiveisland.core.IslandPreviewContent
 import com.vikram.expressiveisland.core.NowPlayingBus
 import com.vikram.expressiveisland.core.OnCallBus
+import com.vikram.expressiveisland.core.OnCall
 import com.vikram.expressiveisland.core.RunningTimerBus
 import com.vikram.expressiveisland.core.SystemEventType
 import com.vikram.expressiveisland.data.AppPreferences
@@ -100,6 +101,7 @@ import com.vikram.expressiveisland.overlay.OverlayLifecycleOwner
 import com.vikram.expressiveisland.overlay.satellite.SatellitePosition
 import com.vikram.expressiveisland.overlay.contents.callCutoutWidthPercent
 import com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp
+import com.vikram.expressiveisland.overlay.contents.callExpandedExtraDp
 import com.vikram.expressiveisland.overlay.expandedActionsExtraDp
 import com.vikram.expressiveisland.system.PermissionUsage
 import com.vikram.expressiveisland.system.PermissionUsageMonitor
@@ -482,7 +484,6 @@ class IslandOverlayController(private val context: Context) {
     private var touchDownY = 0f
     private var touchDownTime = 0L
     private var shadeSwipeTriggered = false
-    private var previewCollapseSwipeTriggered = false
 
     // The installed OnComputeInternalInsetsListener (a reflection Proxy), kept so it can be removed.
     private var insetsListener: Any? = null
@@ -544,6 +545,10 @@ class IslandOverlayController(private val context: Context) {
         satelliteDismissJob?.cancel()
         dismissJob?.cancel()
         windowResizeJob?.cancel()
+        previewBubbleJob?.cancel()
+        previewBubbleJob = null
+        previewAnimationJob?.cancel()
+        previewAnimationJob = null
         runCatching { context.unregisterReceiver(lockReceiver) }
         removeOverlay()
         lifecycleOwner.onDestroy()
@@ -643,6 +648,14 @@ class IslandOverlayController(private val context: Context) {
     }
 
     private fun restoreActiveState() {
+        // The preview can outlive a settings toggle. Never resurrect a live tile while the
+        // master switch is off, and validate each cached tile against its current enable state.
+        if (!behaviourState.value.cutoutEnabled) {
+            currentEvent.value = null
+            clearSatellite()
+            syncWindowSize()
+            return
+        }
         when {
             previewPinned -> {
                 dismissJob?.cancel()
@@ -651,32 +664,37 @@ class IslandOverlayController(private val context: Context) {
                 currentEvent.value = previewEventOrNull()
             }
 
-            callActive && lastCallEvent != null -> {
+            callActive && lastCallEvent != null && isPersistentTileActive(lastCallEvent!!) -> {
                 dismissJob?.cancel()
                 expanded = false
                 currentEvent.value = lastCallEvent
             }
 
-            musicPlaying && lastMusicEvent != null && !playerAppHidden -> {
+            musicPlaying && lastMusicEvent != null && isPersistentTileActive(lastMusicEvent!!) && !playerAppHidden -> {
                 dismissJob?.cancel()
                 currentEvent.value = lastMusicEvent
             }
 
-            timerActive && lastTimerEvent != null -> {
+            timerActive && lastTimerEvent != null && isPersistentTileActive(lastTimerEvent!!) -> {
                 dismissJob?.cancel()
                 currentEvent.value = lastTimerEvent
             }
 
-            downloadActive && lastDownloadEvent != null -> {
+            downloadActive && lastDownloadEvent != null && isPersistentTileActive(lastDownloadEvent!!) -> {
                 dismissJob?.cancel()
                 currentEvent.value = lastDownloadEvent
             }
 
             savedEventBeforeHide != null -> {
-                dismissJob?.cancel()
-                currentEvent.value = savedEventBeforeHide
+                val saved = savedEventBeforeHide
                 savedEventBeforeHide = null
-                scheduleDismiss()
+                if (saved != null &&
+                    (!isPersistentTileEvent(saved) || isPersistentTileActive(saved))
+                ) {
+                    dismissJob?.cancel()
+                    currentEvent.value = saved
+                    scheduleDismiss()
+                }
             }
         }
     }
@@ -696,7 +714,8 @@ class IslandOverlayController(private val context: Context) {
         currentDeadlineMs = null
         restoreActiveState()
 
-        if (currentEvent.value == null && previousEvent != null &&
+        if (behaviourState.value.cutoutEnabled && currentEvent.value == null && previousEvent != null &&
+            (!isPersistentTileEvent(previousEvent) || isPersistentTileActive(previousEvent)) &&
             (previousDeadline == null || previousDeadline > System.currentTimeMillis())
         ) {
             currentSystemEventType = previousSystemType
@@ -706,7 +725,8 @@ class IslandOverlayController(private val context: Context) {
             scheduleDismiss(previousDeadline)
         }
 
-        if (satelliteEvent.value == null && previousSatellite != null &&
+        if (behaviourState.value.cutoutEnabled && satelliteEvent.value == null && previousSatellite != null &&
+            (!isPersistentTileEvent(previousSatellite) || isPersistentTileActive(previousSatellite)) &&
             (previousSatelliteDeadline == null || previousSatelliteDeadline > System.currentTimeMillis())
         ) {
             satelliteEvent.value = previousSatellite.copy(initiallyExpanded = false)
@@ -785,54 +805,45 @@ class IslandOverlayController(private val context: Context) {
                         touchDownY = event.rawY
                         touchDownTime = SystemClock.uptimeMillis()
                         shadeSwipeTriggered = false
-                        previewCollapseSwipeTriggered = false
                         false
                     }
 
                     MotionEvent.ACTION_MOVE -> {
                         val dy = event.rawY - touchDownY
                         val elapsed = SystemClock.uptimeMillis() - touchDownTime
-                        when {
-                            previewPinned && previewExpanded &&
-                                    -dy >= PREVIEW_COLLAPSE_SWIPE_DISTANCE_DP * density -> {
-                                if (!previewCollapseSwipeTriggered) {
-                                    previewCollapseSwipeTriggered = true
-                                    previewExpanded = false
-                                    expanded = false
-                                    forcedExpanded.value = false
-                                    IslandPreviewBus.setExpandedPreview(false)
-                                    syncWindowSize()
-                                }
-                                true
-                            }
-
-                            !shadeSwipeTriggered &&
-                                    dy >= SHADE_SWIPE_DISTANCE_DP * density &&
-                                    elapsed <= SHADE_SWIPE_MAX_TIME_MS -> {
-                                shadeSwipeTriggered = openNotificationShade()
-                                shadeSwipeTriggered
-                            }
-
-                            else -> shadeSwipeTriggered || previewCollapseSwipeTriggered
+                        // Swipe-up collapse belongs to DynamicIsland/Compose so the shell
+                        // can finish its morph before this controller shrinks the overlay window.
+                        // This listener only handles the notification-shade pull gesture.
+                        if (!shadeSwipeTriggered &&
+                            dy >= SHADE_SWIPE_DISTANCE_DP * density &&
+                            elapsed <= SHADE_SWIPE_MAX_TIME_MS
+                        ) {
+                            shadeSwipeTriggered = openNotificationShade()
                         }
+                        shadeSwipeTriggered
                     }
 
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        val handled = shadeSwipeTriggered || previewCollapseSwipeTriggered
+                        val handled = shadeSwipeTriggered
                         shadeSwipeTriggered = false
-                        previewCollapseSwipeTriggered = false
                         handled
                     }
 
                     MotionEvent.ACTION_OUTSIDE -> {
+                        val callSurface = currentEvent.value?.call != null
                         if (expanded && !previewPinned && notificationTextExpanded.value) {
                             notificationTextExpanded.value = false
                             notificationTextExtraHeightDp.value = 0
                             syncWindowSize()
                             true
+                        } else if (expanded && callSurface && phoneSettings.collapseOnOutsideTouch) {
+                            // Request a Compose state transition. Never shrink the overlay here:
+                            // onExpandedChanged keeps the larger window until the morph completes.
+                            collapseRequest.value++
+                            true
                         } else if (previewPinned) {
                             false
-                        } else if (expanded) {
+                        } else if (expanded && !callSurface) {
                             collapseRequest.value++
                             true
                         } else {
@@ -1034,8 +1045,14 @@ class IslandOverlayController(private val context: Context) {
     }
 
     private fun removeOverlay() {
-        composeView?.let { windowManager.removeViewImmediate(it) }
+        composeView?.let { view ->
+            runCatching { windowManager.removeViewImmediate(view) }
+            // ComposeView owns a composition (and its remembered objects) independently of the
+            // WindowManager attachment. Dispose it explicitly whenever the overlay is detached.
+            runCatching { view.disposeComposition() }
+        }
         composeView = null
+        layoutParams = null
         insetsListener = null
     }
 
@@ -1054,6 +1071,21 @@ class IslandOverlayController(private val context: Context) {
             }
             previousShowsWhenEmpty = it.showsWhenEmpty
             behaviourState.value = it
+            if (!it.cutoutEnabled && !previewPinned) {
+                // Master-off is authoritative for every event source, including already-cached
+                // media/call events and events replayed after a preview releases its surface.
+                dismissJob?.cancel()
+                currentDeadlineMs = null
+                forcedExpanded.value = null
+                expanded = false
+                currentEvent.value = null
+                clearSatellite()
+                waitingSatelliteEvents.clear()
+                deferredExpandedEvents.clear()
+                syncWindowSize()
+            } else if (it.cutoutEnabled && !previewPinned && currentEvent.value == null) {
+                restoreActiveState()
+            }
             refreshPinnedPreview()
             refreshPreviewSatellite()
             replayAnimationPreview()
@@ -1102,9 +1134,29 @@ class IslandOverlayController(private val context: Context) {
     }
 
     private fun observeTilePreferences() = scope.launch {
-        dynamicTilePreferences.enabled.collect {
-            tileEnabled = it
+        dynamicTilePreferences.enabled.collect { enabled ->
+            tileEnabled = enabled + (DynamicTile.PHONE to phoneSettings.anyCallStateEnabled)
             pruneSatellite()
+            handleTileAvailabilityChanged()
+        }
+    }
+
+    private fun handleTileAvailabilityChanged() {
+        // A tile can already be visible when its switch is turned off. Signal filtering alone
+        // is insufficient because the cached event would otherwise survive a settings change.
+        val current = currentEvent.value
+        if (!previewPinned && current != null && isPersistentTileEvent(current) &&
+            !isPersistentTileActive(current)
+        ) {
+            dismissJob?.cancel()
+            currentDeadlineMs = null
+            forcedExpanded.value = null
+            expanded = false
+            currentEvent.value = null
+            syncWindowSize()
+            if (behaviourState.value.cutoutEnabled) restoreActiveState()
+        } else if (!previewPinned && behaviourState.value.cutoutEnabled && current == null) {
+            restoreActiveState()
         }
     }
 
@@ -1125,7 +1177,10 @@ class IslandOverlayController(private val context: Context) {
     private fun observePhoneSettings() = scope.launch {
         phoneTilePreferences.settings.collect {
             phoneSettings = it
+            tileEnabled = tileEnabled + (DynamicTile.PHONE to it.anyCallStateEnabled)
             refreshPinnedPreview()
+            pruneSatellite()
+            handleTileAvailabilityChanged()
         }
     }
 
@@ -1793,14 +1848,26 @@ class IslandOverlayController(private val context: Context) {
         a.id == b.id || isSameTile(a, b) ||
             (a.notificationKey != null && a.notificationKey == b.notificationKey)
 
-    private fun isPersistentTileActive(event: IslandEvent): Boolean = when {
-        event.media != null -> musicPlaying && tileEnabled[DynamicTile.MUSIC] != false && !shouldHideForPlayerApp()
-        event.call != null -> callActive && tileEnabled[DynamicTile.PHONE] != false &&
-            OnCallBus.state.value?.packageName !in disabledApps && !shouldHideForPhoneApp()
-        event.timer != null -> timerActive && tileEnabled[DynamicTile.TIMER] != false
-        event.download != null -> downloadActive && tileEnabled[DynamicTile.DOWNLOAD] != false
-        event.assistant?.interactivePanel == true -> assistantActive && tileEnabled[DynamicTile.ASSISTANT] != false
-        else -> false
+    private fun isCallStateEnabled(call: OnCall?): Boolean = when {
+        call == null -> phoneSettings.anyCallStateEnabled
+        call.outgoing -> phoneSettings.outgoingEnabled
+        call.ongoing -> phoneSettings.ongoingEnabled
+        else -> phoneSettings.incomingEnabled
+    }
+
+    private fun isPersistentTileActive(event: IslandEvent): Boolean {
+        // Central gate used by restoration, satellite promotion and interruption fallbacks.
+        if (!behaviourState.value.cutoutEnabled) return false
+        return when {
+            event.media != null -> musicPlaying && tileEnabled[DynamicTile.MUSIC] != false && !shouldHideForPlayerApp()
+            event.call != null -> callActive && tileEnabled[DynamicTile.PHONE] != false &&
+                isCallStateEnabled(OnCallBus.state.value) &&
+                OnCallBus.state.value?.packageName !in disabledApps && !shouldHideForPhoneApp()
+            event.timer != null -> timerActive && tileEnabled[DynamicTile.TIMER] != false
+            event.download != null -> downloadActive && tileEnabled[DynamicTile.DOWNLOAD] != false
+            event.assistant?.interactivePanel == true -> assistantActive && tileEnabled[DynamicTile.ASSISTANT] != false
+            else -> false
+        }
     }
 
     private fun enqueueWaitingSatellite(event: IslandEvent, deadlineMs: Long?) {
@@ -1962,6 +2029,7 @@ class IslandOverlayController(private val context: Context) {
         val event = currentEvent.value
         return when {
             expanded -> layout.expanded
+            event?.call != null && isMiniCall(event) -> layout.collapsed
             event?.call != null -> {
                 val incoming = OnCallBus.state.value?.ongoing == false
                 if (isTwoRowCall()) {
@@ -2027,17 +2095,44 @@ class IslandOverlayController(private val context: Context) {
     private fun isTwoRowCall(): Boolean {
         val event = currentEvent.value ?: return false
         val call = event.call ?: return false
-        val incoming = OnCallBus.state.value?.ongoing == false || (previewPinned && event.id == -1L)
-        return incoming && call.incomingExpandedLayout && call.showActions && event.actions.isNotEmpty()
+        val incoming = if (previewPinned && event.id == -1L) {
+            previewContent.detail.contains("Incoming", ignoreCase = true)
+        } else {
+            OnCallBus.state.value?.ongoing == false
+        }
+        return incoming && !isMiniCall(event) &&
+            call.incomingExpandedLayout && call.showActions && event.actions.isNotEmpty()
+    }
+
+    /** Whether this event is configured as a compact pill for its current call phase. */
+    private fun isMiniCall(event: IslandEvent): Boolean {
+        val call = event.call ?: return false
+        val isPreview = previewPinned && event.id == -1L
+        val previewIncoming = isPreview && previewContent.detail.contains("Incoming", ignoreCase = true)
+        val previewOutgoing = isPreview && previewContent.detail.contains("Outgoing", ignoreCase = true)
+        val liveCall = OnCallBus.state.value
+        return when {
+            previewIncoming || (!isPreview && liveCall?.ongoing == false && liveCall?.outgoing != true) ->
+                call.incomingMiniCall
+            previewOutgoing || (!isPreview && liveCall?.outgoing == true) ->
+                call.outgoingMiniCall
+            else -> call.ongoingMiniCall
+        }
     }
 
     /** The extra height the expanded island claims for its bottom control row, mirroring the composable. */
     private fun expandedActionsBonusDp(): Int {
         val event = currentEvent.value
+        if (event?.call != null) {
+            val hasHangUp = event.call.showActions &&
+                event.actions.any { it.destructive || !it.answer }
+            return callExpandedExtraDp(hasHangUp)
+        }
         val hasActions =
             behaviourState.value.showActionButtons && event?.actions?.isNotEmpty() == true
         val hasMediaControls = event?.media?.showControls == true
-        val hasCallActions = event?.call?.showActions == true && event.actions.isNotEmpty()
+        // Call events return through the dedicated expanded-call sizing branch above.
+        val hasCallActions = false
         val hasTimerActions = event?.timer?.showActions == true && event.actions.isNotEmpty()
         val hasAssistantActions = behaviourState.value.showActionButtons && event?.assistant != null
         val actionHeight = if (hasActions || hasMediaControls || hasCallActions || hasTimerActions || hasAssistantActions) {
@@ -2111,6 +2206,10 @@ class IslandOverlayController(private val context: Context) {
         // before collecting and ignore only system events that predate this collector.
         val startupSystemEventId = IslandEventBus.currentSystemEventId
         IslandEventBus.signals.collect { signal ->
+            if (!behaviourState.value.cutoutEnabled) {
+                Log.d(TAG, "Ignoring signal while the master cutout switch is disabled")
+                return@collect
+            }
             if (signal is CutoutSignal.System && signal.eventId <= startupSystemEventId) {
                 Log.d(TAG, "Ignoring replayed system event ${signal.type} (id=${signal.eventId})")
                 return@collect
@@ -2140,7 +2239,9 @@ class IslandOverlayController(private val context: Context) {
             // Skip now-playing media when the music tile is turned off.
             if (signal is CutoutSignal.Music && tileEnabled[DynamicTile.MUSIC] == false) return@collect
             // Skip the current call when the phone tile is turned off.
-            if (signal is CutoutSignal.Call && tileEnabled[DynamicTile.PHONE] == false) return@collect
+            if (signal is CutoutSignal.Call &&
+                (tileEnabled[DynamicTile.PHONE] == false || !isCallStateEnabled(OnCallBus.state.value))
+            ) return@collect
             // Skip the running timer when the timer tile is turned off.
             if (signal is CutoutSignal.Timer && tileEnabled[DynamicTile.TIMER] == false) return@collect
             if (signal is CutoutSignal.Download && tileEnabled[DynamicTile.DOWNLOAD] == false) return@collect
@@ -2601,6 +2702,17 @@ class IslandOverlayController(private val context: Context) {
                     if (!expanded && !overlayHidden) {
                         if (!showNextDeferredExpandedEvent()) syncWindowSize()
                     }
+
+                    // Commit the settings-preview collapsed state only after the same animation
+                    // window has elapsed. Publishing it earlier makes observePreviewPin resize
+                    // the overlay while Compose is still drawing the expanded card.
+                    if (!expanded && previewPinned && currentEvent.value?.id == -1L &&
+                        currentEvent.value?.call != null
+                    ) {
+                        previewExpanded = false
+                        forcedExpanded.value = false
+                        IslandPreviewBus.setExpandedPreview(false)
+                    }
                 }
 
                 when {
@@ -3058,6 +3170,7 @@ class IslandOverlayController(private val context: Context) {
     }
 
     private fun musicPillToReturnTo(): IslandEvent? {
+        if (!behaviourState.value.cutoutEnabled) return null
         if (showingLiveTile()) return null
         if (!musicPlaying) return null
         if (tileEnabled[DynamicTile.MUSIC] == false) return null
@@ -3067,6 +3180,7 @@ class IslandOverlayController(private val context: Context) {
     }
 
     private fun callPillToReturnTo(): IslandEvent? {
+        if (!behaviourState.value.cutoutEnabled) return null
         if (showingLiveTile()) return null
         if (!callActive) return null
         if (tileEnabled[DynamicTile.PHONE] == false) return null
@@ -3077,6 +3191,7 @@ class IslandOverlayController(private val context: Context) {
     }
 
     private fun timerPillToReturnTo(): IslandEvent? {
+        if (!behaviourState.value.cutoutEnabled) return null
         if (showingLiveTile()) return null
         if (!timerActive) return null
         if (tileEnabled[DynamicTile.TIMER] == false) return null
@@ -3084,6 +3199,7 @@ class IslandOverlayController(private val context: Context) {
     }
 
     private fun downloadPillToReturnTo(): IslandEvent? {
+        if (!behaviourState.value.cutoutEnabled) return null
         if (showingLiveTile()) return null
         if (!downloadActive || tileEnabled[DynamicTile.DOWNLOAD] == false) return null
         return lastDownloadEvent?.copy(initiallyExpanded = false)

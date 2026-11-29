@@ -614,6 +614,8 @@ fun CallStatus(onCall: OnCall?) {
             }
         }
         formatCallDuration(((now - start) / 1_000L).coerceAtLeast(0L))
+    } else if (onCall?.outgoing == true) {
+        "Calling…"
     } else if (onCall != null) {
         stringResource(R.string.phone_ringing)
     } else {
@@ -667,6 +669,7 @@ fun CallWideButton(
     container: Color,
     content: Color,
     modifier: Modifier = Modifier,
+    showLabel: Boolean = true,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -692,13 +695,15 @@ fun CallWideButton(
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
-            Text(
-                text = label,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (showLabel) {
+                Text(
+                    text = label,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

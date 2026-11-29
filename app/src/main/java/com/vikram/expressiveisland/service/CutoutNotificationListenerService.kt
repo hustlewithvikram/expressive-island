@@ -24,6 +24,7 @@ import com.vikram.expressiveisland.core.RunningTimer
 import com.vikram.expressiveisland.core.RunningTimerBus
 import com.vikram.expressiveisland.events.CallNotificationParser
 import com.vikram.expressiveisland.events.TimerNotificationParser
+import com.vikram.expressiveisland.system.CallStateMonitor
 import com.vikram.expressiveisland.overlay.loadImageBitmapOrNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +77,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
     // Key of the call notification currently driving the phone tile, so we pop the island only once
     // per call and can clear the tile when that exact notification is removed. Main-thread only.
     private var currentCallKey: String? = null
+
+    private val callStateMonitor by lazy { CallStateMonitor(this) }
+    private var callWatchdogJob: Job? = null
 
     // Key of the count-down notification currently driving the timer tile, mirroring [currentCallKey].
     private var currentTimerKey: String? = null
@@ -160,6 +164,8 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         observeBehaviour()
         seedMediaArt()
         seedDownloads()
+        // Register once while connected so a stale dialer notification cannot resurrect an ended call.
+        callStateMonitor.start(::onCallStateIdle, ::onPhoneCallStateChanged)
     }
 
     override fun onListenerDisconnected() {
@@ -168,6 +174,8 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         held.clear()
         returning.clear()
         pendingCancel.clear()
+        stopCallWatchdog()
+        callStateMonitor.stop()
         currentCallKey = null
         currentTimerKey = null
         currentMediaArtKey = null
@@ -184,6 +192,8 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         if (instance === this) instance = null
         _bound.value = false
         alerter.stop()
+        stopCallWatchdog()
+        callStateMonitor.stop()
         held.clear()
         returning.clear()
         pendingCancel.clear()
@@ -516,8 +526,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         }
         // Clears call cutout when call ends
         if (sbn?.key != null && sbn.key == currentCallKey) {
-            currentCallKey = null
-            OnCallBus.update(null)
+            // A dialer may replace its notification under a new key during a state transition.
+            // Re-scan before clearing so that a still-live call is not dropped prematurely.
+            clearCallIfEnded()
         }
         // Clears time cutout when timer finishes or reset
         if (sbn?.key != null && sbn.key == currentTimerKey) {
@@ -539,6 +550,12 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      */
     private fun handleCall(sbn: StatusBarNotification) {
         val call = CallNotificationParser.parse(sbn, this)
+        // Telephony can identify a leftover connected-call notification after hang-up. Only
+        // suppress notifications parsed as ongoing: an incoming ringing call must never be lost
+        // during the brief gap before the platform reports CALL_STATE_RINGING.
+        if (call.ongoing && callStateMonitor.isIdle &&
+            CallStateMonitor.knowsAbout(this, sbn.packageName)
+        ) return
         val prevOngoing = OnCallBus.state.value?.ongoing
 
         OnCallBus.update(
@@ -549,6 +566,7 @@ class CutoutNotificationListenerService : NotificationListenerService() {
                 startTimeMs = call.startTimeMs,
                 ongoing = call.ongoing,
                 packageName = sbn.packageName,
+                outgoing = callStateMonitor.isOutgoing && call.startTimeMs == null,
             ),
         )
 
@@ -565,6 +583,64 @@ class CutoutNotificationListenerService : NotificationListenerService() {
                 ),
             )
         }
+        watchForCallEnd()
+    }
+
+    private fun watchForCallEnd() {
+        val telephonyCanTrack = CallStateMonitor.knowsAbout(this, OnCallBus.state.value?.packageName) &&
+            callStateMonitor.start(::onCallStateIdle, ::onPhoneCallStateChanged)
+        if (telephonyCanTrack) {
+            stopCallWatchdog()
+        } else if (callWatchdogJob?.isActive != true) {
+            callWatchdogJob = scope.launch {
+                while (currentCallKey != null) {
+                    kotlinx.coroutines.delay(CALL_WATCHDOG_INTERVAL_MS)
+                    clearCallIfEnded()
+                }
+            }
+        }
+    }
+
+    private fun onPhoneCallStateChanged(state: Int) {
+        if (state == 0) return
+        val current = OnCallBus.state.value ?: return
+        val outgoing = callStateMonitor.isOutgoing && current.startTimeMs == null
+        if (current.outgoing != outgoing) {
+            OnCallBus.update(current.copy(outgoing = outgoing))
+        }
+    }
+
+    private fun onCallStateIdle() {
+        val packageName = OnCallBus.state.value?.packageName
+        if (CallStateMonitor.knowsAbout(this, packageName)) clearCurrentCall()
+    }
+
+    private fun clearCallIfEnded() {
+        if (currentCallKey == null || OnCallBus.state.value == null) return
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        val liveCalls = active.filter { notification ->
+            if (!CallNotificationParser.isCall(notification)) {
+                false
+            } else {
+                val isOngoing = runCatching {
+                    CallNotificationParser.parse(notification, this).ongoing
+                }.getOrDefault(true)
+                !(isOngoing && callStateMonitor.isIdle &&
+                    CallStateMonitor.knowsAbout(this, notification.packageName))
+            }
+        }
+        if (liveCalls.isEmpty()) clearCurrentCall()
+    }
+
+    private fun clearCurrentCall() {
+        currentCallKey = null
+        OnCallBus.update(null)
+        stopCallWatchdog()
+    }
+
+    private fun stopCallWatchdog() {
+        callWatchdogJob?.cancel()
+        callWatchdogJob = null
     }
 
     /**
@@ -753,6 +829,8 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         // Upper bound on [held], [returning] and [pendingCancel] Far above the handful that can be in flight within one
         // in a fight at once; purely a guard against runaway growth.
         private const val MAX_TRACKED_KEYS = 64
+
+        private const val CALL_WATCHDOG_INTERVAL_MS = 3_000L
 
         // The currently connected listener, or null when unbound. Only touched on the main thread
         // (the framework's listener callbacks and the overlay both run there).

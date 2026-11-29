@@ -1,6 +1,9 @@
 package com.vikram.expressiveisland.overlay
 
+import android.os.Build
 import androidx.compose.animation.Crossfade
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
@@ -24,6 +27,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,12 +42,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vikram.expressiveisland.core.ChargingBus
 import com.vikram.expressiveisland.core.HeadphonesBus
+import com.vikram.expressiveisland.core.IslandPreviewBus
+import com.vikram.expressiveisland.core.OnCall
 import com.vikram.expressiveisland.core.OnCallBus
 import com.vikram.expressiveisland.core.SystemEventType
 import com.vikram.expressiveisland.data.ActionButtonAlignment
@@ -58,6 +65,7 @@ import com.vikram.expressiveisland.data.CutoutColor
 import com.vikram.expressiveisland.data.IconSource
 import com.vikram.expressiveisland.data.PillWidgetType
 import com.vikram.expressiveisland.data.NetworkSpeedFormat
+import com.vikram.expressiveisland.data.MiniCallTapAction
 import com.vikram.expressiveisland.data.PillBatteryStyle
 import com.vikram.expressiveisland.data.PillClockFormat
 import com.vikram.expressiveisland.data.IslandDimensions
@@ -68,7 +76,10 @@ import com.vikram.expressiveisland.data.SwipeDismissDirection
 import com.vikram.expressiveisland.data.SwipeDismissTarget
 import com.vikram.expressiveisland.data.asCallCutout
 import com.vikram.expressiveisland.overlay.contents.ACTIONS_ROW_SPACING_DP
+import com.vikram.expressiveisland.overlay.contents.CallExpandedContent
+import com.vikram.expressiveisland.overlay.contents.IncomingCallExpandedContent
 import com.vikram.expressiveisland.overlay.contents.CallNormalContent
+import com.vikram.expressiveisland.overlay.contents.MiniCallContent
 import com.vikram.expressiveisland.overlay.contents.CenterContent
 import com.vikram.expressiveisland.overlay.contents.CollapsedContent
 import com.vikram.expressiveisland.overlay.contents.SatelliteActivityRing
@@ -80,6 +91,7 @@ import com.vikram.expressiveisland.overlay.contents.PressExpandDp
 import com.vikram.expressiveisland.overlay.satellite.SatelliteBubble
 import com.vikram.expressiveisland.overlay.contents.callCutoutWidthPercent
 import com.vikram.expressiveisland.overlay.island.IslandAction
+import com.vikram.expressiveisland.overlay.island.IslandIcon
 import com.vikram.expressiveisland.overlay.island.IslandEvent
 import com.vikram.expressiveisland.overlay.island.AnimationEngine
 import com.vikram.expressiveisland.overlay.island.satelliteMergeAlpha
@@ -92,6 +104,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.unit.lerp as lerpDp
 
@@ -267,17 +281,144 @@ internal fun DynamicIsland(
     var sentReply by remember(shownEvent?.id) { mutableStateOf<Pair<IslandAction, String>?>(null) }
     val confirmingSent = sentReply != null
     val isCall = shownEvent?.call != null
+    val liveCall by OnCallBus.state.collectAsStateWithLifecycle()
+    var previewCallConnected by remember(shownEvent?.detail) {
+        mutableStateOf(shownEvent?.call?.previewOngoing == true)
+    }
+    val previewCallStartTime = remember(shownEvent?.detail) {
+        System.currentTimeMillis() - 42_000L
+    }
+    val previewOutgoing = shownEvent?.id == -1L && shownEvent.call?.previewOutgoing == true
+    val callIncoming = isCall && if (shownEvent?.id == -1L) {
+        !previewCallConnected && !previewOutgoing
+    } else {
+        liveCall?.ongoing == false && liveCall?.outgoing != true
+    }
+    val displayedCall = if (shownEvent?.id == -1L) {
+        OnCall(
+            callerLabel = shownEvent.label,
+            callerNumber = if (previewOutgoing) null else "+1 (555) 014-2026",
+            photo = shownEvent.call?.previewPhoto,
+            startTimeMs = if (previewCallConnected) previewCallStartTime else null,
+            ongoing = previewCallConnected,
+            outgoing = previewOutgoing && !previewCallConnected,
+        )
+    } else liveCall
+    val miniCallEnabled = when {
+        callIncoming -> shownEvent?.call?.incomingMiniCall == true
+        displayedCall?.outgoing == true || previewOutgoing -> shownEvent?.call?.outgoingMiniCall == true
+        else -> shownEvent?.call?.ongoingMiniCall == true
+    }
+    val miniCallTapAction = when {
+        callIncoming -> shownEvent?.call?.incomingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
+        displayedCall?.outgoing == true || previewOutgoing ->
+            shownEvent?.call?.outgoingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
+        else -> shownEvent?.call?.ongoingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
+    }
+    val dispatchCallAction: (IslandAction) -> Unit = { action ->
+        if (shownEvent?.id == -1L) {
+            when {
+                action.answer -> {
+                    previewCallConnected = true
+                    tapExpanded = true
+                    IslandPreviewBus.setContent(shownEvent.label, "Ongoing call")
+                }
+                action.destructive -> {
+                    previewCallConnected = false
+                    tapExpanded = false
+                    IslandPreviewBus.setContent(shownEvent.label, if (previewOutgoing) "Outgoing call" else "Incoming call")
+                }
+            }
+        } else {
+            onAction(action)
+        }
+    }
     val isAssistantNormalOnly =
         shownEvent?.assistant != null && !shownEvent.assistant.displayAnswerInCutout
-    val isNormalOnly = isCall || isAssistantNormalOnly || shownEvent?.normalOnly == true
+    // Ringing calls are normally pill-only, but mini-call mode can expand into the answer/decline UI.
+    val isNormalOnly = (isCall && callIncoming && !miniCallEnabled) ||
+        isAssistantNormalOnly || shownEvent?.normalOnly == true
     val centerExpanded = emptyPill && cameraHoleQuickActions && tapExpanded
 
+    // Phone mini-call previews remain interactive even though the preview host normally pins
+    // their initial collapsed geometry. Other settings previews stay locked as before.
+    val interactiveMiniCallPreview = shownEvent?.id == -1L && isCall && miniCallEnabled
     val isExpanded = when {
-        forcedExpanded == false -> false
+        forcedExpanded == false && !interactiveMiniCallPreview && !(shownEvent?.id == -1L && previewCallConnected) -> false
         emptyPill && !mediaActive -> centerExpanded
         isNormalOnly -> false
+        shownEvent?.id == -1L && previewCallConnected -> tapExpanded
+        // Call mini mode owns its expanded state. Do not fall back to forcedExpanded when
+        // tapExpanded becomes false, otherwise a pinned preview immediately re-expands.
+        isCall && miniCallEnabled -> tapExpanded
         else -> forcedExpanded ?: tapExpanded
     }
+
+    // Mini-call is a presentation mode for every call phase: incoming, dialing and connected.
+    val callTiny = isCall && miniCallEnabled && !isExpanded
+
+    var miniCallNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(callTiny, displayedCall?.startTimeMs, shownEvent?.call?.showDuration) {
+        val start = displayedCall?.startTimeMs
+        if (callTiny && start != null && shownEvent?.call?.showDuration == true) {
+            while (true) {
+                miniCallNowMs = System.currentTimeMillis()
+                delay(1_000L)
+            }
+        }
+    }
+    val miniDurationLabel = displayedCall?.startTimeMs?.let { start ->
+        if (shownEvent?.call?.showDuration == true) formatMiniDuration((miniCallNowMs - start).coerceAtLeast(0L) / 1_000L)
+        else null
+    }
+    val localView = LocalView.current
+    val densityContext = LocalDensity.current
+    // Read the physical camera cutout width from WindowInsets instead of guessing a fixed gap.
+    // Some overlay windows do not expose root insets immediately, so retain a conservative fallback.
+    val notchWidthDp = remember(localView, densityContext.density) {
+        val cutoutWidthPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            localView.rootWindowInsets?.displayCutout?.boundingRects?.maxOfOrNull { it.width() }
+        } else null
+        cutoutWidthPx?.let { (it / densityContext.density).roundToInt() }?.takeIf { it > 0 } ?: 16
+    }
+    // Keep one full notch-width clearance on each side of the camera cutout.
+    // Outgoing pills only need half the usual notch clearance: their single trailing action/duration
+    // is narrower than the incoming answer + decline group.
+    val miniCallNotchGapDp = if (displayedCall?.outgoing == true || previewOutgoing) notchWidthDp else notchWidthDp * 2
+    val miniCallOptions = shownEvent?.call
+    val miniCallActions = shownEvent?.actions.orEmpty()
+    val miniPhotoWidthDp = if (callTiny && miniCallOptions?.showPhoto == true) {
+        (collapsed.heightDp - 16).coerceAtLeast(24)
+    } else 0
+    val miniActionCount = when {
+        callTiny && callIncoming && miniCallOptions?.showActions == true ->
+            (if (miniCallActions.any { it.answer }) 1 else 0) +
+                (if (miniCallActions.any { it.destructive || !it.answer }) 1 else 0)
+        callTiny && displayedCall?.outgoing == true && miniCallOptions?.showActions == true &&
+            miniCallActions.any { it.destructive || !it.answer } -> 1
+        else -> 0
+    }
+    val miniActionsWidthDp = if (miniActionCount > 0) {
+        miniActionCount * 30 + (miniActionCount - 1) * 6
+    } else 0
+    val miniDurationWidthDp = if (
+        callTiny && !callIncoming && displayedCall?.outgoing != true &&
+        miniCallOptions?.showDuration == true && miniDurationLabel != null
+    ) {
+        val textPx = 13f * densityContext.density
+        val measuredPx = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = textPx
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }.measureText(miniDurationLabel)
+        (measuredPx / densityContext.density).roundToInt() + 8
+    } else 0
+    val miniTrailingWidthDp = maxOf(miniActionsWidthDp, miniDurationWidthDp)
+    val miniCallWidthPercent = if (callTiny) {
+        val contentWidthDp = if (miniPhotoWidthDp > 0 || miniTrailingWidthDp > 0) {
+            16 + miniPhotoWidthDp + miniCallNotchGapDp + miniTrailingWidthDp
+        } else 30
+        ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
+    } else collapsed.widthPercent
 
     val boopScale = remember { Animatable(1f) }
     val pressExpand = remember { Animatable(0f) }
@@ -295,7 +436,7 @@ internal fun DynamicIsland(
     }
 
     LaunchedEffect(collapseRequest) {
-        if (collapseRequest > 0 && forcedExpanded == null && !replying) {
+        if (collapseRequest > 0 && (forcedExpanded == null || interactiveMiniCallPreview) && !replying) {
             tapExpanded = false
         }
     }
@@ -323,9 +464,13 @@ internal fun DynamicIsland(
     val hasMediaControls = shownEvent?.media?.showControls == true
     val hasCallActions = shownEvent?.call?.showActions == true && shownEvent.actions.isNotEmpty()
     val hasTimerActions = shownEvent?.timer?.showActions == true && shownEvent.actions.isNotEmpty()
-    val liveCall by OnCallBus.state.collectAsStateWithLifecycle()
-    val callIncoming = isCall && liveCall?.ongoing == false
-    val callTwoRow = false
+    // Settings previews use a synthetic call event (id = -1) and do not publish a fake call to
+    // OnCallBus. Treat that event as incoming too, so preview and real ringing calls share geometry.
+    val callTwoRow = isCall && !callTiny &&
+        shownEvent?.call?.incomingExpandedLayout == true &&
+        callIncoming &&
+        shownEvent.call.showActions &&
+        shownEvent.actions.isNotEmpty()
     val callTrailingButtons = when {
         !isCall || !hasCallActions -> 0
         callTwoRow -> 0
@@ -357,7 +502,16 @@ internal fun DynamicIsland(
 
     val dims = when {
         emptyPill && !isExpanded -> collapsed
+        callTiny -> collapsed.copy(
+            widthPercent = miniCallWidthPercent,
+            heightDp = collapsed.heightDp,
+            cornerTopLeftDp = 110,
+            cornerTopRightDp = 110,
+            cornerBottomLeftDp = 110,
+            cornerBottomRightDp = 110,
+        )
         callTwoRow -> expanded
+        isCall && isExpanded -> expanded
         isCall -> collapsed.asCallCutout(callWidthPercent)
         isExpanded -> expanded
         else -> collapsed
@@ -383,10 +537,19 @@ internal fun DynamicIsland(
 
             emptyPill -> 0
 
-            isCall && shownEvent?.call?.incomingExpandedLayout == true &&
-                    (liveCall?.ongoing == false || shownEvent.id == -1L) &&
-                    shownEvent.call.showActions && shownEvent.actions.isNotEmpty() ->
+            isCall && !callTiny && shownEvent?.call?.incomingExpandedLayout == true &&
+                    callIncoming && shownEvent.call.showActions && shownEvent.actions.isNotEmpty() ->
                 com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp()
+
+            isCall && isExpanded && callIncoming &&
+                shownEvent?.call?.showActions == true ->
+                com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp()
+
+            isCall && isExpanded ->
+                com.vikram.expressiveisland.overlay.contents.callExpandedExtraDp(
+                    showHangUp = shownEvent?.call?.showActions == true &&
+                        shownEvent.actions.any { it.destructive || !it.answer },
+                )
 
             isExpanded && shownEvent?.assistant != null && shownEvent.assistant.displayAnswerInCutout -> {
                 val maxCutoutHeightDp =
@@ -815,6 +978,23 @@ internal fun DynamicIsland(
                                         // While typing a reply, ignore taps on the surface itself.
                                         if (replying) return@detectTapGestures
 
+                                        // A mini call has an explicit, per-state tap destination. Keep
+                                        // the pill collapsed when opening the dialer; otherwise morph
+                                        // directly into the expanded call controls.
+                                        if (isCall && callTiny) {
+                                            when (miniCallTapAction) {
+                                                MiniCallTapAction.OPEN_DIALER -> {
+                                                    tapExpanded = false
+                                                    if (shownEvent?.contentIntent != null) onActivate()
+                                                    else tapExpanded = true
+                                                }
+                                                MiniCallTapAction.EXPAND_ISLAND -> {
+                                                    tapExpanded = true
+                                                }
+                                            }
+                                            return@detectTapGestures
+                                        }
+
                                         // The phone tile is normal-only, so a tap never toggles it open;
                                         // instead it opens the dialer's in-call screen (its content intent).
                                         if (isNormalOnly) {
@@ -843,13 +1023,18 @@ internal fun DynamicIsland(
                                 isExpanded,
                                 replying,
                                 shrinkOnSwipeUp,
+                                miniCallEnabled,
                                 emptyPill,
                                 shownEvent?.id
                             ) {
                                 // The resting empty cutout has no expanded state to shrink back from, so
                                 // don't install the detector at all — it would only swallow vertical drags.
-                                if (shownEvent?.assistant?.interactivePanel == true || forcedExpanded != null || !shrinkOnSwipeUp || emptyPill) return@pointerInput
-                                val threshold = SWIPE_UP_SHRINK_THRESHOLD_DP.dp.toPx()
+                                val callMiniCanShrink = isCall && miniCallEnabled
+                                if (shownEvent?.assistant?.interactivePanel == true ||
+                                    (forcedExpanded != null && !interactiveMiniCallPreview) ||
+                                    (!shrinkOnSwipeUp && !callMiniCanShrink) || emptyPill
+                                ) return@pointerInput
+                                val threshold = (if (callMiniCanShrink) 48 else SWIPE_UP_SHRINK_THRESHOLD_DP).dp.toPx()
                                 var dragTotal = 0f
                                 detectVerticalDragGestures(
                                     onDragStart = { dragTotal = 0f },
@@ -966,8 +1151,41 @@ internal fun DynamicIsland(
                                 }
                             } else {
                                 shownEvent?.let { e ->
-                                    if (e.call != null) {
-                                        CallNormalContent(event = e, onAction = onAction)
+                                    if (e.call != null && callTiny) {
+                                        MiniCallContent(
+                                            event = e,
+                                            call = e.call,
+                                            onCall = displayedCall,
+                                            heightDp = dims.heightDp,
+                                            notchGapDp = miniCallNotchGapDp,
+                                            photoWidthDp = miniPhotoWidthDp,
+                                            trailingWidthDp = miniTrailingWidthDp,
+                                            incoming = callIncoming,
+                                            onAction = dispatchCallAction,
+                                        )
+                                    } else if (e.call != null && showExpanded && callIncoming) {
+                                        IncomingCallExpandedContent(
+                                            event = e,
+                                            call = e.call,
+                                            onCall = displayedCall,
+                                            onAction = dispatchCallAction,
+                                        )
+                                    } else if (e.call != null && showExpanded && !callIncoming) {
+                                        CallExpandedContent(
+                                            event = e,
+                                            onCall = displayedCall,
+                                            onAction = dispatchCallAction,
+                                            onAddCall = {
+                                                tapExpanded = false
+                                                onActivate()
+                                            },
+                                        )
+                                    } else if (e.call != null) {
+                                        CallNormalContent(
+                                            event = e,
+                                            onAction = dispatchCallAction,
+                                            onCallOverride = displayedCall,
+                                        )
                                     } else if (showExpanded) {
                                         ExpandedContent(
                                             event = e,
@@ -1120,4 +1338,12 @@ internal fun DynamicIsland(
             }
         }
     }
+}
+
+private fun formatMiniDuration(totalSeconds: Long): String {
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) "%02d:%02d:%02d".format(hours, minutes, seconds)
+    else "%02d:%02d".format(totalSeconds / 60L, seconds)
 }

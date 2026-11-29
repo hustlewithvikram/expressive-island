@@ -71,18 +71,21 @@ import com.vikram.expressiveisland.overlay.island.IslandPreview
  * settings page. It collapses with the same state as the real island (including swipe-up collapse).
  */
 @Composable
-internal fun IslandPreviewSpacer() {
+internal fun IslandPreviewSpacer(extraHeightDp: Int = 0) {
     val expanded = IslandPreviewBus.expandedPreview.collectAsState().value
     val active = IslandPreviewBus.active.collectAsState().value
     val islandHeightDp = IslandPreviewBus.previewHeightDp.collectAsState().value
     // Reserve the expanded footprint whenever the live preview is active. The preview
     // island animates independently above this screen; following its expanded/collapsed state
     // here makes every animation tick relayout the settings page and causes visible vertical jitter.
-    val reservedHeight = if (active) (islandHeightDp * 1.1f).dp else 0.dp
+    val islandReservation = if (active) (islandHeightDp * 1.1f).dp else 0.dp
+    // The measured preview height can be zero on first composition. Use a known minimum for
+    // taller dynamic tiles, but never add it on top of an already measured window height.
+    val minimumReservation = if (active) extraHeightDp.dp else 0.dp
     Spacer(
         modifier = Modifier
             .fillMaxWidth()
-            .height(reservedHeight),
+            .height(maxOf(islandReservation, minimumReservation)),
     )
 }
 
@@ -93,12 +96,13 @@ internal fun IslandLivePreviewEffect(
     detail: String,
     expanded: Boolean = false,
     systemEventType: com.vikram.expressiveisland.core.SystemEventType? = null,
+    enabled: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewOwner = remember { Any() }
 
-    DisposableEffect(lifecycleOwner, previewOwner, category, label, detail, expanded, systemEventType) {
+    DisposableEffect(lifecycleOwner, previewOwner, category, label, detail, expanded, systemEventType, enabled) {
         fun refresh() {
             IslandPreviewBus.setCategory(category)
             IslandPreviewBus.setContent(label, detail)
@@ -106,7 +110,7 @@ internal fun IslandLivePreviewEffect(
             IslandPreviewBus.setExpandedPreview(expanded)
             IslandPreviewBus.activate(
                 owner = previewOwner,
-                enabled = Permissions.isAccessibilityGranted(context),
+                enabled = enabled && Permissions.isAccessibilityGranted(context),
             )
         }
         val observer = LifecycleEventObserver { _, event ->

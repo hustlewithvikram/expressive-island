@@ -275,6 +275,20 @@ class IconResolver(private val context: Context) {
                 incomingExpandedLayout = settings.expandedIncomingLayout,
                 hangUpColor = settings.hangUpColor,
                 otherButtonColor = settings.otherButtonColor,
+                showButtonLabels = settings.showButtonLabels,
+                incomingAnswerColor = settings.incomingAnswerColor,
+                incomingHangUpColor = settings.incomingHangUpColor,
+                expandedHangUpColor = settings.expandedHangUpColor,
+                miniCall = settings.miniCall,
+                incomingMiniCall = settings.incomingMiniCall,
+                outgoingMiniCall = settings.outgoingMiniCall,
+                ongoingMiniCall = settings.ongoingMiniCall,
+                incomingMiniTapAction = settings.incomingMiniTapAction,
+                outgoingMiniTapAction = settings.outgoingMiniTapAction,
+                ongoingMiniTapAction = settings.ongoingMiniTapAction,
+                expandedPhotoBackground = settings.expandedPhotoBackground,
+                expandedPhotoBlur = settings.expandedPhotoBlur,
+                expandedPhotoBlurRadius = settings.expandedPhotoBlurRadius,
             ),
         )
     }
@@ -500,7 +514,7 @@ class IconResolver(private val context: Context) {
         // notifications localise to the device language, but English covers the common case); the
         // phrases avoid false hits like "send" that a bare "end" would catch.
         val HANG_UP_KEYWORDS =
-            listOf("hang up", "hangup", "hang-up", "end call", "decline", "reject")
+            listOf("hang up", "hangup", "hang-up", "end call", "decline", "reject", "cancel call", "cancel")
 
         // Lower-cased substrings marking an incoming call's answer/accept action, so the tile can
         // render it as the take-call button (mirrors HANG_UP_KEYWORDS; English covers the common case).
