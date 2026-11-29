@@ -494,10 +494,9 @@ fun MiniCallContent(
                 IconBadge(event = event, badgeSize = avatarSize, iconSize = 18.dp)
             }
         }
-        if (call.showPhoto && showDuration) {
-            // Reserve twice the physical notch width, with matching breathing room on both sides.
-            Spacer(modifier = Modifier.width(notchGapDp.dp))
-        } else if (!call.showPhoto && showDuration) {
+        // Keep all visible content on its own side of the camera cutout. The width
+        // calculation reserves the notch zone; this spacer distributes the remaining room.
+        if (showDuration && !call.showPhoto) {
             Spacer(modifier = Modifier.weight(1f))
         }
         if (showDuration) {
@@ -509,7 +508,9 @@ fun MiniCallContent(
                 maxLines = 1,
                 softWrap = false,
             )
-        } else if (!call.showPhoto) {
+        } else if (call.showPhoto) {
+            Spacer(modifier = Modifier.weight(1f))
+        } else {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Call,
