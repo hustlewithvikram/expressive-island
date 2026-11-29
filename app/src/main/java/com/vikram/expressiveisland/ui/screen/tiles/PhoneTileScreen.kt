@@ -94,11 +94,6 @@ internal fun PhoneTileScreen(
         PhoneSettingsTab.OUTGOING -> settings.outgoingMiniCall
         PhoneSettingsTab.ONGOING -> settings.ongoingMiniCall
     }
-    val selectedMiniTapAction = when (selectedTab) {
-        PhoneSettingsTab.INCOMING -> settings.incomingMiniTapAction
-        PhoneSettingsTab.OUTGOING -> settings.outgoingMiniTapAction
-        PhoneSettingsTab.ONGOING -> settings.ongoingMiniTapAction
-    }
     val previewExpanded = selectedTab == PhoneSettingsTab.ONGOING && !settings.ongoingMiniCall
 
     IslandLivePreviewEffect(
