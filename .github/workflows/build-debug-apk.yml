@@ -111,7 +111,7 @@ jobs:
           def git(*args):
               return subprocess.check_output(["git", *args], text=True).strip()
 
-          tags = git("tag", "--merged", "HEAD", "--list", "[0-9]*", "--sort=-version:refname").splitlines()
+          tags = git("tag", "--list", "[0-9]*", "--sort=-version:refname").splitlines()
           base_tag = next((tag for tag in tags if re.fullmatch(r"v?\d+\.\d+\.\d+", tag)), None)
           if not base_tag:
               raise SystemExit("No reachable stable version tag found; refusing to include the entire repository history.")
