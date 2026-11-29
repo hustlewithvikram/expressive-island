@@ -149,11 +149,14 @@ jobs:
               re.IGNORECASE,
           )
           ignored_subject = re.compile(
-              r"\b(docs?|documentation|readme|gitignore|gitattributes|"
-              r"format(ting)?|whitespace|typo|comment only|"
-              r"syntax|import|compil(e|ation)|gradle|build|lint|"
-              r"workflow|github actions|ci only|dependency bump|"
-              r"merge|revert|chore)\b",
+              r"^(?:docs?(?:\\([^)]*\\))?:|documentation\\b|readme\\b|"
+              r"chore(?:\\([^)]*\\))?:|ci(?:\\([^)]*\\))?:|"
+              r"build(?:\\([^)]*\\))?:|gradle\\b|lint\\b|"
+              r"format(?:ting)?\\b|whitespace\\b|typo\\b|"
+              r"syntax\\b|compil(?:e|ation)\\b|"
+              r"merge\\b|revert\\b|"
+              r"(?:update|edit|fix)\\s+(?:the\\s+)?(?:readme|gitignore|gitattributes)\\b|"
+              r"(?:fix|resolve)\\s+(?:the\\s+)?(?:build|compilation|lint)\\b)",
               re.IGNORECASE,
           )
 
@@ -187,9 +190,9 @@ jobs:
                   continue
 
               lower = subject.lower()
-              if re.match(r"^(feat(?:ure)?(?:\([^)]*\))?!?:|add|introduce|implement|support|enable|create|restore)\b", lower):
+              if re.match(r"^(?:feat(?:ure)?(?:\([^)]*\))?!?:\s*|add\b|introduce\b|implement\b|support\b|enable\b|create\b|restore\b)", lower):
                   group = "Features Added"
-              elif re.match(r"^(fix(?:\([^)]*\))?!?:|fix|prevent|resolve|repair|correct)\b", lower):
+              elif re.match(r"^(?:fix(?:\([^)]*\))?!?:\s*|fix\b|prevent\b|resolve\b|repair\b|correct\b)", lower):
                   group = "Bugs Fixed"
               else:
                   # Keep meaningful commits even when their subject does not use
