@@ -48,6 +48,8 @@ data class PhoneTileSettings(
     val incomingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
     val outgoingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
     val ongoingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
+    /** Collapse an expanded call island when the user touches outside it. */
+    val collapseOnOutsideTouch: Boolean = DEFAULT_COLLAPSE_ON_OUTSIDE_TOUCH,
     val incomingEnabled: Boolean = DEFAULT_INCOMING_ENABLED,
     val outgoingEnabled: Boolean = DEFAULT_OUTGOING_ENABLED,
     val ongoingEnabled: Boolean = DEFAULT_ONGOING_ENABLED,
@@ -84,6 +86,7 @@ data class PhoneTileSettings(
         const val DEFAULT_SHOW_BUTTON_LABELS = true
         const val DEFAULT_EXPANDED_INCOMING = true
         const val DEFAULT_MINI_CALL = false
+        const val DEFAULT_COLLAPSE_ON_OUTSIDE_TOUCH = true
         val DEFAULT_MINI_TAP_ACTION = MiniCallTapAction.EXPAND_ISLAND
         const val DEFAULT_INCOMING_ENABLED = true
         const val DEFAULT_OUTGOING_ENABLED = true
@@ -128,6 +131,8 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             ongoingMiniTapAction = prefs[ONGOING_MINI_TAP_ACTION]?.let {
                 runCatching { MiniCallTapAction.valueOf(it) }.getOrNull()
             } ?: PhoneTileSettings.DEFAULT_MINI_TAP_ACTION,
+            collapseOnOutsideTouch = prefs[COLLAPSE_ON_OUTSIDE_TOUCH]
+                ?: PhoneTileSettings.DEFAULT_COLLAPSE_ON_OUTSIDE_TOUCH,
             incomingEnabled = prefs[INCOMING_ENABLED] ?: PhoneTileSettings.DEFAULT_INCOMING_ENABLED,
             outgoingEnabled = prefs[OUTGOING_ENABLED] ?: PhoneTileSettings.DEFAULT_OUTGOING_ENABLED,
             ongoingEnabled = prefs[ONGOING_ENABLED] ?: PhoneTileSettings.DEFAULT_ONGOING_ENABLED,
@@ -165,6 +170,7 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             put("incomingMiniTapAction", s.incomingMiniTapAction.name)
             put("outgoingMiniTapAction", s.outgoingMiniTapAction.name)
             put("ongoingMiniTapAction", s.ongoingMiniTapAction.name)
+            put("collapseOnOutsideTouch", s.collapseOnOutsideTouch)
             put("incomingEnabled", s.incomingEnabled)
             put("outgoingEnabled", s.outgoingEnabled)
             put("ongoingEnabled", s.ongoingEnabled)
@@ -213,6 +219,7 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             if (obj.has("incomingEnabled")) it[INCOMING_ENABLED] = obj.getBoolean("incomingEnabled")
             if (obj.has("outgoingEnabled")) it[OUTGOING_ENABLED] = obj.getBoolean("outgoingEnabled")
             if (obj.has("ongoingEnabled")) it[ONGOING_ENABLED] = obj.getBoolean("ongoingEnabled")
+            if (obj.has("collapseOnOutsideTouch")) it[COLLAPSE_ON_OUTSIDE_TOUCH] = obj.getBoolean("collapseOnOutsideTouch")
             if (obj.has("expandedPhotoBackground")) it[EXPANDED_PHOTO_BACKGROUND] = obj.getBoolean("expandedPhotoBackground")
             if (obj.has("expandedPhotoBlur")) it[EXPANDED_PHOTO_BLUR] = obj.getBoolean("expandedPhotoBlur")
             if (obj.has("expandedPhotoBlurRadius")) it[EXPANDED_PHOTO_BLUR_RADIUS] = obj.getDouble("expandedPhotoBlurRadius").toString()
@@ -284,6 +291,10 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             }] = action.name
         }
 
+    suspend fun setCollapseOnOutsideTouch(enabled: Boolean) = context.phoneTileDataStore.edit {
+        it[COLLAPSE_ON_OUTSIDE_TOUCH] = enabled
+    }
+
     suspend fun setCallStateEnabled(state: CallState, enabled: Boolean) = context.phoneTileDataStore.edit {
         it[state.key] = enabled
     }
@@ -344,6 +355,7 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
         val INCOMING_MINI_TAP_ACTION = stringPreferencesKey("incoming_mini_tap_action")
         val OUTGOING_MINI_TAP_ACTION = stringPreferencesKey("outgoing_mini_tap_action")
         val ONGOING_MINI_TAP_ACTION = stringPreferencesKey("ongoing_mini_tap_action")
+        val COLLAPSE_ON_OUTSIDE_TOUCH = booleanPreferencesKey("collapse_on_outside_touch")
         val INCOMING_ENABLED = booleanPreferencesKey("incoming_enabled")
         val OUTGOING_ENABLED = booleanPreferencesKey("outgoing_enabled")
         val ONGOING_ENABLED = booleanPreferencesKey("ongoing_enabled")
