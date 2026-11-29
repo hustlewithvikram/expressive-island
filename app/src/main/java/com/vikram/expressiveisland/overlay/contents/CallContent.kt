@@ -548,7 +548,7 @@ fun MiniCallContent(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     when {
                         showIncomingActions -> {
@@ -633,7 +633,7 @@ private fun MiniCallActionButton(
             Icon(
                 imageVector = icon,
                 contentDescription = description,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
     }
