@@ -290,7 +290,7 @@ internal fun DynamicIsland(
     val callIncoming = isCall && if (shownEvent?.id == -1L) {
         !previewCallConnected && !previewOutgoing
     } else {
-        liveCall?.ongoing == false && liveCall.outgoing != true
+        liveCall?.ongoing == false && liveCall?.outgoing != true
     }
     val displayedCall = if (shownEvent?.id == -1L) {
         OnCall(
