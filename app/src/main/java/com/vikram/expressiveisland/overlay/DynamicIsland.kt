@@ -340,8 +340,11 @@ internal fun DynamicIsland(
         isAssistantNormalOnly || shownEvent?.normalOnly == true
     val centerExpanded = emptyPill && cameraHoleQuickActions && tapExpanded
 
+    // Phone mini-call previews remain interactive even though the preview host normally pins
+    // their initial collapsed geometry. Other settings previews stay locked as before.
+    val interactiveMiniCallPreview = shownEvent?.id == -1L && isCall && miniCallEnabled
     val isExpanded = when {
-        forcedExpanded == false && !(shownEvent?.id == -1L && previewCallConnected) -> false
+        forcedExpanded == false && !interactiveMiniCallPreview && !(shownEvent?.id == -1L && previewCallConnected) -> false
         emptyPill && !mediaActive -> centerExpanded
         isNormalOnly -> false
         shownEvent?.id == -1L && previewCallConnected -> tapExpanded
@@ -377,7 +380,9 @@ internal fun DynamicIsland(
         cutoutWidthPx?.let { (it / densityContext.density).roundToInt() }?.takeIf { it > 0 } ?: 16
     }
     // Keep one full notch-width clearance on each side of the camera cutout.
-    val miniCallNotchGapDp = notchWidthDp * 2
+    // Outgoing pills only need half the usual notch clearance: their single trailing action/duration
+    // is narrower than the incoming answer + decline group.
+    val miniCallNotchGapDp = if (displayedCall?.outgoing == true || previewOutgoing) notchWidthDp else notchWidthDp * 2
     val miniCallOptions = shownEvent?.call
     val miniCallActions = shownEvent?.actions.orEmpty()
     val miniPhotoWidthDp = if (callTiny && miniCallOptions?.showPhoto == true) {
@@ -1016,13 +1021,18 @@ internal fun DynamicIsland(
                                 isExpanded,
                                 replying,
                                 shrinkOnSwipeUp,
+                                miniCallEnabled,
                                 emptyPill,
                                 shownEvent?.id
                             ) {
                                 // The resting empty cutout has no expanded state to shrink back from, so
                                 // don't install the detector at all — it would only swallow vertical drags.
-                                if (shownEvent?.assistant?.interactivePanel == true || forcedExpanded != null || !shrinkOnSwipeUp || emptyPill) return@pointerInput
-                                val threshold = SWIPE_UP_SHRINK_THRESHOLD_DP.dp.toPx()
+                                val callMiniCanShrink = isCall && miniCallEnabled
+                                if (shownEvent?.assistant?.interactivePanel == true ||
+                                    (forcedExpanded != null && !interactiveMiniCallPreview) ||
+                                    (!shrinkOnSwipeUp && !callMiniCanShrink) || emptyPill
+                                ) return@pointerInput
+                                val threshold = (if (callMiniCanShrink) 48 else SWIPE_UP_SHRINK_THRESHOLD_DP).dp.toPx()
                                 var dragTotal = 0f
                                 detectVerticalDragGestures(
                                     onDragStart = { dragTotal = 0f },
