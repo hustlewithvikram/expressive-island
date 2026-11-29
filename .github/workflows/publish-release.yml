@@ -255,7 +255,7 @@ jobs:
       # If any step after the changelog commit fails, remove only this version,
       # preserve other main-branch changes, and delete any partially created release/tag.
       - name: Roll back failed release transaction
-        if: failure() && steps.prepare.outputs.changelog_commit != ''
+        if: ${{ always() && steps.prepare.outputs.changelog_commit != '' && (failure() || cancelled()) }}
         env:
           GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
           TAG_NAME: ${{ inputs.tag_name }}
