@@ -270,7 +270,7 @@ fun CallNormalContent(
     val incoming = if (event.id == -1L) {
         !call.previewOutgoing && !call.previewOngoing
     } else {
-        onCall?.ongoing == false && onCall.outgoing != true
+        onCall?.ongoing == false && onCall?.outgoing != true
     }
 
     if (incoming && call.incomingExpandedLayout && call.showActions && event.actions.isNotEmpty()) {
