@@ -101,10 +101,17 @@ jobs:
           TITLE="Expressive Island Debug — Build #${GITHUB_RUN_NUMBER} (${BRANCH} · ${SHORT_SHA})"
           COMMIT_SUBJECT="$(git log -1 --pretty=%s "$GITHUB_SHA")"
 
-          # Build a release-relative changelog. Never read historical entries from
-          # changelog.json here: the rolling debug release should describe only work
-          # committed after the latest stable release tag.
-          CHANGELOG="$(python3 .github/scripts/generate-changelog.py)"
+          # Use the most recently published stable GitHub Release as the baseline.
+          # Do not use the numerically highest Git tag: stray tags are not releases.
+          BASE_TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
+            --json tagName,isDraft,isPrerelease,publishedAt \
+            --jq '[.[] | select(.isDraft == false and .isPrerelease == false)] | sort_by(.publishedAt) | last | .tagName')"
+          if [[ -z "$BASE_TAG" || "$BASE_TAG" == "null" ]]; then
+            echo "::error::Could not find a successfully published stable GitHub Release."
+            exit 1
+          fi
+          echo "Generating debug changelog since published release $BASE_TAG."
+          CHANGELOG="$(python3 .github/scripts/generate-changelog.py --base-tag "$BASE_TAG")"
 
           NOTES="$(cat <<EOF
           **Latest signed debug build** for the \`${BRANCH}\` branch.
