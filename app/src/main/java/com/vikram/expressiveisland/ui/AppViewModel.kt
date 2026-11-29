@@ -522,6 +522,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         phoneTilePreferences.setMiniCallTapAction(state, action)
     }
 
+    fun setPhoneCollapseOnOutsideTouch(enabled: Boolean) = viewModelScope.launch {
+        phoneTilePreferences.setCollapseOnOutsideTouch(enabled)
+    }
+
     fun setPhoneExpandedPhotoBackground(enabled: Boolean) = viewModelScope.launch {
         phoneTilePreferences.setExpandedPhotoBackground(enabled)
     }
