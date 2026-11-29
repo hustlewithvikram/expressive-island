@@ -459,7 +459,7 @@ fun CallExpandedContent(
                 Box(contentAlignment = Alignment.Center) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(Icons.Rounded.CallEnd, contentDescription = null, modifier = Modifier.size(20.dp))
                         Text(
@@ -483,7 +483,8 @@ fun MiniCallContent(
     onCall: OnCall?,
     heightDp: Int,
     notchGapDp: Int,
-    sideWidthDp: Int,
+    photoWidthDp: Int,
+    trailingWidthDp: Int,
     incoming: Boolean,
     onAction: (IslandAction) -> Unit,
 ) {
@@ -512,18 +513,17 @@ fun MiniCallContent(
         ?: event.actions.firstOrNull { !it.answer }
     val showIncomingActions = incoming && call.showActions && (answer != null || hangUp != null)
     val showOutgoingAction = !incoming && onCall?.outgoing == true && call.showActions && hangUp != null
-    val showTrailing = showIncomingActions || showOutgoingAction || showDuration
-    val avatarSize = (heightDp - 8).coerceAtLeast(24).dp
+    val avatarSize = photoWidthDp.coerceAtMost((heightDp - 16).coerceAtLeast(24)).dp
 
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (sideWidthDp > 0) {
-            // Equal-width slots keep the physical notch centred between the caller and controls,
-            // regardless of whether the right side contains one button, two buttons or a timer.
-            Box(
-                modifier = Modifier.width(sideWidthDp.dp).fillMaxSize(),
+        if (photoWidthDp > 0 || trailingWidthDp > 0) {
+            // The two sides are measured independently. The centre gap is reserved for the
+            // camera notch, while the outer 8dp padding remains identical on both ends.
+            if (photoWidthDp > 0) Box(
+                modifier = Modifier.width(photoWidthDp.dp).fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 if (call.showPhoto) {
@@ -542,8 +542,8 @@ fun MiniCallContent(
 
             Spacer(modifier = Modifier.width(notchGapDp.dp))
 
-            Box(
-                modifier = Modifier.width(sideWidthDp.dp).fillMaxSize(),
+            if (trailingWidthDp > 0) Box(
+                modifier = Modifier.width(trailingWidthDp.dp).fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
@@ -602,7 +602,7 @@ fun MiniCallContent(
                     imageVector = Icons.Rounded.Call,
                     contentDescription = "Call",
                     tint = LocalContentColor.current,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
@@ -622,12 +622,12 @@ private fun MiniCallActionButton(
         color = container,
         contentColor = content,
         shape = CircleShape,
-        modifier = Modifier.size(36.dp),
+        modifier = Modifier.size(30.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(9.dp),
+                .padding(7.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
