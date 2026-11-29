@@ -13,7 +13,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: expressive-island-publish-${{ inputs.tag_name }}
+  group: expressive-island-publish
   cancel-in-progress: false
 
 jobs:
@@ -64,6 +64,14 @@ jobs:
               raise SystemExit(f"Version {sys.argv[1]} already exists in changelog.json.")
           if versions and version <= max(item[0] for item in versions):
               raise SystemExit("The release version must be greater than every version already in changelog.json.")
+          import subprocess
+          tag_versions = []
+          for tag in subprocess.check_output(["git", "tag", "--list"], text=True).splitlines():
+              match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)", tag)
+              if match:
+                  tag_versions.append(tuple(map(int, match.groups())))
+          if tag_versions and version <= max(tag_versions):
+              raise SystemExit("The release version must be greater than every existing stable Git tag.")
           PY
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
             echo "::error::Git tag $TAG_NAME already exists. Refusing to overwrite a published release."
