@@ -48,9 +48,6 @@ data class PhoneTileSettings(
     val incomingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
     val outgoingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
     val ongoingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
-    /** Legacy aggregate retained for older callers and backup compatibility. */
-    val miniCall: Boolean
-        get() = incomingMiniCall || outgoingMiniCall || ongoingMiniCall,
     val incomingEnabled: Boolean = DEFAULT_INCOMING_ENABLED,
     val outgoingEnabled: Boolean = DEFAULT_OUTGOING_ENABLED,
     val ongoingEnabled: Boolean = DEFAULT_ONGOING_ENABLED,
@@ -73,6 +70,10 @@ data class PhoneTileSettings(
     /** Connected-call expanded Hang up button fill. */
     val expandedHangUpColor: CutoutColor = DEFAULT_EXPANDED_HANG_UP_COLOR,
 ) {
+    /** Legacy aggregate retained for older callers and backup compatibility. */
+    val miniCall: Boolean
+        get() = incomingMiniCall || outgoingMiniCall || ongoingMiniCall
+
     val anyCallStateEnabled: Boolean
         get() = incomingEnabled || outgoingEnabled || ongoingEnabled
 
