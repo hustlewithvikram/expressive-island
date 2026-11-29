@@ -114,7 +114,7 @@ jobs:
           # Tags are listed independently of branch ancestry because release tags
           # may not be ancestors of the development branch after branch divergence.
           tags = git("tag", "--list", "--sort=-version:refname").splitlines()
-          base_tag = next((tag for tag in tags if re.fullmatch(r"v?\\d+\\.\\d+\\.\\d+", tag)), None)
+          base_tag = next((tag for tag in tags if re.fullmatch(r"v?\d+\.\d+\.\d+", tag)), None)
           if not base_tag:
               raise SystemExit("No stable semantic-version tag found; refusing to publish an unbounded changelog.")
 
@@ -126,10 +126,10 @@ jobs:
           for line in raw.splitlines():
               if not line.strip():
                   continue
-              if "\\t" in line:
+              if "\t" in line:
                   if current:
                       commits.append(current)
-                  sha, subject = line.split("\\t", 1)
+                  sha, subject = line.split("\t", 1)
                   current = {"sha": sha, "subject": subject.strip(), "files": []}
               elif current:
                   current["files"].append(line.strip())
@@ -137,11 +137,11 @@ jobs:
               commits.append(current)
 
           ignored_path = re.compile(
-              r"(^|/)(readme(?:\\.[^/]*)?|\\.gitignore|\\.gitattributes|"
-              r"license(?:\\.[^/]*)?|notice(?:\\.[^/]*)?|code_of_conduct(?:\\.[^/]*)?|"
-              r"contributing(?:\\.[^/]*)?|security(?:\\.[^/]*)?|"
-              r"changelog(?:\\.[^/]*)?|authors(?:\\.[^/]*)?|"
-              r"\\.editorconfig|\\.markdownlint(?:\\.[^/]*)?)$",
+              r"(^|/)(readme(?:\.[^/]*)?|\.gitignore|\.gitattributes|"
+              r"license(?:\.[^/]*)?|notice(?:\.[^/]*)?|code_of_conduct(?:\.[^/]*)?|"
+              r"contributing(?:\.[^/]*)?|security(?:\.[^/]*)?|"
+              r"changelog(?:\.[^/]*)?|authors(?:\.[^/]*)?|"
+              r"\.editorconfig|\.markdownlint(?:\.[^/]*)?)$",
               re.IGNORECASE,
           )
           ignored_directory = re.compile(
@@ -149,11 +149,11 @@ jobs:
               re.IGNORECASE,
           )
           ignored_subject = re.compile(
-              r"\\b(docs?|documentation|readme|gitignore|gitattributes|"
+              r"\b(docs?|documentation|readme|gitignore|gitattributes|"
               r"format(ting)?|whitespace|typo|comment only|"
               r"syntax|import|compil(e|ation)|gradle|build|lint|"
               r"workflow|github actions|ci only|dependency bump|"
-              r"merge|revert|chore)\\b",
+              r"merge|revert|chore)\b",
               re.IGNORECASE,
           )
 
@@ -165,7 +165,7 @@ jobs:
           seen = set()
 
           for commit in commits:
-              subject = re.sub(r"\\s+", " ", commit["subject"]).strip()
+              subject = re.sub(r"\s+", " ", commit["subject"]).strip()
               normalized = subject.casefold()
               files = commit["files"]
 
@@ -182,14 +182,14 @@ jobs:
               # Ignore obvious internal plumbing/build maintenance even when
               # it happens alongside a source-file change.
               if re.match(r"^(wire|refactor build|update build|configure ci|"
-                          r"add missing import|update comments?|rename variable)\\b",
+                          r"add missing import|update comments?|rename variable)\b",
                           subject, re.IGNORECASE):
                   continue
 
               lower = subject.lower()
-              if re.match(r"^(feat(?:ure)?(?:\\([^)]*\\))?!?:|add|introduce|implement|support|enable|create|restore)\\b", lower):
+              if re.match(r"^(feat(?:ure)?(?:\([^)]*\))?!?:|add|introduce|implement|support|enable|create|restore)\b", lower):
                   group = "Features Added"
-              elif re.match(r"^(fix(?:\\([^)]*\\))?!?:|fix|prevent|resolve|repair|correct)\\b", lower):
+              elif re.match(r"^(fix(?:\([^)]*\))?!?:|fix|prevent|resolve|repair|correct)\b", lower):
                   group = "Bugs Fixed"
               else:
                   # Keep meaningful commits even when their subject does not use
@@ -198,7 +198,7 @@ jobs:
 
               seen.add(normalized)
               # Clean conventional-commit prefixes for readable release notes.
-              display = re.sub(r"^(?:feat(?:ure)?|fix|improve|refactor)(?:\\([^)]*\\))?!?:\\s*", "", subject, flags=re.IGNORECASE)
+              display = re.sub(r"^(?:feat(?:ure)?|fix|improve|refactor)(?:\([^)]*\))?!?:\s*", "", subject, flags=re.IGNORECASE)
               display = display[:1].upper() + display[1:] if display else subject
               groups[group].append(display)
 
