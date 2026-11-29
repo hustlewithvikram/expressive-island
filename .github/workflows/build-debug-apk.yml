@@ -149,14 +149,14 @@ jobs:
               re.IGNORECASE,
           )
           ignored_subject = re.compile(
-              r"^(?:docs?(?:\\([^)]*\\))?:|documentation\\b|readme\\b|"
-              r"chore(?:\\([^)]*\\))?:|ci(?:\\([^)]*\\))?:|"
-              r"build(?:\\([^)]*\\))?:|gradle\\b|lint\\b|"
-              r"format(?:ting)?\\b|whitespace\\b|typo\\b|"
-              r"syntax\\b|compil(?:e|ation)\\b|"
-              r"merge\\b|revert\\b|"
-              r"(?:update|edit|fix)\\s+(?:the\\s+)?(?:readme|gitignore|gitattributes)\\b|"
-              r"(?:fix|resolve)\\s+(?:the\\s+)?(?:build|compilation|lint)\\b)",
+              r"^(?:docs?(?:\([^)]*\))?:|documentation\b|readme\b|"
+              r"chore(?:\([^)]*\))?:|ci(?:\([^)]*\))?:|"
+              r"build(?:\([^)]*\))?:|gradle\b|lint\b|"
+              r"format(?:ting)?\b|whitespace\b|typo\b|"
+              r"syntax\b|compil(?:e|ation)\b|"
+              r"merge\b|revert\b|"
+              r"(?:update|edit|fix)\s+(?:the\s+)?(?:readme|gitignore|gitattributes)\b|"
+              r"(?:fix|resolve)\s+(?:the\s+)?(?:build|compilation|lint)\b)",
               re.IGNORECASE,
           )
 
