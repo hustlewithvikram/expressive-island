@@ -974,10 +974,11 @@ internal fun DynamicIsland(
                                             when (miniCallTapAction) {
                                                 MiniCallTapAction.OPEN_DIALER -> {
                                                     tapExpanded = false
-                                                    onActivate()
+                                                    if (shownEvent?.contentIntent != null) onActivate()
+                                                    else tapExpanded = true
                                                 }
                                                 MiniCallTapAction.EXPAND_ISLAND -> {
-                                                    if (forcedExpanded == null) tapExpanded = true
+                                                    tapExpanded = true
                                                 }
                                             }
                                             return@detectTapGestures
