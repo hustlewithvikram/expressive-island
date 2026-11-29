@@ -20,21 +20,48 @@ def parse_version(value: str) -> tuple[int, int, int]:
     return tuple(int(part) for part in match.groups())
 
 
-def latest_stable_tag(target_version: str | None = None) -> str:
-    tags = git("tag", "--list", "--sort=-version:refname").splitlines()
-    stable_tags: list[tuple[tuple[int, int, int], str]] = []
+def latest_stable_tag(target_version: str | None = None, base_tag: str | None = None) -> str:
+    tags = git("tag", "--list").splitlines()
+    tagged_versions: dict[tuple[int, int, int], str] = {}
     for item in tags:
         match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", item)
         if match:
-            stable_tags.append((tuple(int(part) for part in match.groups()), item))
+            tagged_versions[tuple(int(part) for part in match.groups())] = item
+
+    # Debug and publish workflows pass the latest *published GitHub Release* tag.
+    # Never infer the baseline from the numerically highest Git tag: stray or
+    # manually-created tags must not move the changelog baseline forward.
+    if base_tag:
+        if base_tag not in tags:
+            raise SystemExit(f"Baseline release tag {base_tag} is not present in the checked-out repository.")
+        base_match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", base_tag)
+        if not base_match:
+            raise SystemExit(f"Baseline release tag is not a stable semantic version: {base_tag}")
+        base_version = tuple(int(part) for part in base_match.groups())
+        if target_version and base_version >= parse_version(target_version):
+            raise SystemExit("The requested release version must be newer than the latest published release.")
+        return base_tag
 
     if target_version:
         target = parse_version(target_version)
-        stable_tags = [(number, name) for number, name in stable_tags if number < target]
+        candidates = [(number, name) for number, name in tagged_versions.items() if number < target]
+        if not candidates:
+            raise SystemExit("No previous stable semantic-version tag found; refusing to generate an unbounded changelog.")
+        return max(candidates, key=lambda item: item[0])[1]
 
-    if not stable_tags:
-        raise SystemExit("No previous stable semantic-version tag found; refusing to generate an unbounded changelog.")
-    return max(stable_tags, key=lambda item: item[0])[1]
+    # Fallback for local use: use the latest version recorded in the app changelog,
+    # which is updated only by the publish workflow and rolled back on failure.
+    changelog_path = pathlib.Path("app/src/main/assets/changelog.json")
+    try:
+        entries = json.loads(changelog_path.read_text(encoding="utf-8"))
+        latest_version = parse_version(entries[0]["version"])
+    except Exception as exc:
+        raise SystemExit(f"Cannot determine the last released version from changelog.json: {exc}")
+    if latest_version not in tagged_versions:
+        raise SystemExit(
+            f"Latest changelog version {'.'.join(map(str, latest_version))} has no matching stable Git tag."
+        )
+    return tagged_versions[latest_version]
 
 
 def collect_commits(base_tag: str) -> list[dict[str, object]]:
@@ -81,13 +108,15 @@ IGNORED_SUBJECT = re.compile(
     r"format(?:ting)?\b|whitespace\b|typo\b|"
     r"syntax\b|compil(?:e|ation)\b|merge\b|revert\b|"
     r"(?:update|edit|fix)\s+(?:the\s+)?(?:readme|gitignore|gitattributes)\b|"
-    r"(?:fix|resolve)\s+(?:the\s+)?(?:build|compilation|lint)\b)",
+    r"(?:fix|resolve)\s+(?:the\s+)?(?:build|compilation|lint)\\b|"
+    r"upload\\s+files?\\b|uploaded\\s+files?\\b|"
+    r"add\\s+files?\\s+via\\s+upload\\b)",
     re.IGNORECASE,
 )
 
 
-def collect_changelog(version: str | None = None) -> tuple[str, dict[str, list[str]]]:
-    base_tag = latest_stable_tag(version)
+def collect_changelog(version: str | None = None, base_tag: str | None = None) -> tuple[str, dict[str, list[str]]]:
+    base_tag = latest_stable_tag(version, base_tag)
     groups: dict[str, list[str]] = {
         "Features Added": [],
         "Features Improved": [],
@@ -171,13 +200,14 @@ def build_entry(version: str, base_tag: str, groups: dict[str, list[str]]) -> di
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", help="Stable release version (X.Y.Z)")
+    parser.add_argument("--base-tag", help="Exact tag of the latest successfully published stable GitHub Release")
     parser.add_argument("--output", help="Write Markdown notes to this file instead of stdout")
     parser.add_argument("--json-output", help="Write the structured in-app changelog entry to this file")
     args = parser.parse_args()
 
     if args.version:
         parse_version(args.version)
-    base_tag, groups = collect_changelog(args.version)
+    base_tag, groups = collect_changelog(args.version, args.base_tag)
     notes = render_markdown(args.version, base_tag, groups)
 
     if args.output:
