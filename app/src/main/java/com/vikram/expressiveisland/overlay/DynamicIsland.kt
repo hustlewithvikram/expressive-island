@@ -1163,7 +1163,7 @@ internal fun DynamicIsland(
                                             event = e,
                                             onCall = displayedCall,
                                             onAction = dispatchCallAction,
-                                            onOpen = {
+                                            onAddCall = {
                                                 tapExpanded = false
                                                 onActivate()
                                             },
