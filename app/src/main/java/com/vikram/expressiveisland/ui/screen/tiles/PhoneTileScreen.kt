@@ -82,6 +82,11 @@ internal fun PhoneTileScreen(
         PhoneSettingsTab.OUTGOING -> "Outgoing call"
         PhoneSettingsTab.ONGOING -> "Ongoing call"
     }
+    val stateEnabled = when (selectedTab) {
+        PhoneSettingsTab.INCOMING -> settings.incomingEnabled
+        PhoneSettingsTab.OUTGOING -> settings.outgoingEnabled
+        PhoneSettingsTab.ONGOING -> settings.ongoingEnabled
+    }
     val previewExpanded = selectedTab == PhoneSettingsTab.ONGOING && !settings.miniCall
 
     IslandLivePreviewEffect(
@@ -89,6 +94,7 @@ internal fun PhoneTileScreen(
         label = "Alex Morgan",
         detail = previewDetail,
         expanded = previewExpanded,
+        enabled = stateEnabled,
     )
 
     Column(
@@ -101,8 +107,8 @@ internal fun PhoneTileScreen(
         // The call preview can be taller than the standard expanded island. Keep the first setting
         // below its full visual footprint so the preview never covers controls while scrolling.
         IslandPreviewSpacer(
-            extraHeightDp = when {
-                selectedTab == PhoneSettingsTab.INCOMING && settings.expandedIncomingLayout -> 230
+            extraHeightDp = if (!stateEnabled) 0 else when {
+                selectedTab == PhoneSettingsTab.INCOMING && settings.expandedIncomingLayout && !settings.miniCall -> 230
                 selectedTab == PhoneSettingsTab.ONGOING && !settings.miniCall -> 270
                 else -> 76
             },
@@ -117,7 +123,7 @@ internal fun PhoneTileScreen(
                 .padding(horizontal = 4.dp),
         )
 
-        if (settings.showPhoto && !contactsGranted) {
+        if (stateEnabled && settings.showPhoto && !contactsGranted) {
             Text(
                 text = "The dialer's own caller image is used when available. Allow contact access to load saved contact photos when the dialer does not provide one.",
                 style = MaterialTheme.typography.bodySmall,
@@ -142,6 +148,7 @@ internal fun PhoneTileScreen(
                     checked = settings.incomingEnabled,
                     onCheckedChange = { viewModel.setPhoneCallStateEnabled(CallState.INCOMING, it) },
                 )
+                if (settings.incomingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     title = stringResource(R.string.phone_show_photo_title),
@@ -202,6 +209,14 @@ internal fun PhoneTileScreen(
                     defaultLabel = stringResource(R.string.music_default_accent),
                     defaultColor = Color(DynamicTile.PHONE.accent),
                 )
+                } else {
+                    Text(
+                        text = "Incoming call island and preview are disabled.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                    )
+                }
             }
 
             PhoneSettingsTab.OUTGOING -> {
@@ -213,6 +228,7 @@ internal fun PhoneTileScreen(
                     checked = settings.outgoingEnabled,
                     onCheckedChange = { viewModel.setPhoneCallStateEnabled(CallState.OUTGOING, it) },
                 )
+                if (settings.outgoingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     title = stringResource(R.string.phone_show_photo_title),
@@ -251,6 +267,14 @@ internal fun PhoneTileScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 )
+                } else {
+                    Text(
+                        text = "Outgoing call island and preview are disabled.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                    )
+                }
             }
 
             PhoneSettingsTab.ONGOING -> {
@@ -262,6 +286,7 @@ internal fun PhoneTileScreen(
                     checked = settings.ongoingEnabled,
                     onCheckedChange = { viewModel.setPhoneCallStateEnabled(CallState.ONGOING, it) },
                 )
+                if (settings.ongoingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     title = stringResource(R.string.phone_show_photo_title),
@@ -330,6 +355,14 @@ internal fun PhoneTileScreen(
                     selected = settings.expandedHangUpColor,
                     onSelect = { it?.let(viewModel::setPhoneExpandedHangUpColor) },
                 )
+                } else {
+                    Text(
+                        text = "Ongoing call island and preview are disabled.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                    )
+                }
             }
         }
 
