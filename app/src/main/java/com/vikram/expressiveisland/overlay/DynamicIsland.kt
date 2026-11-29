@@ -402,10 +402,12 @@ internal fun DynamicIsland(
             (measuredPx / densityContext.density).roundToInt() + 4
         } else 0
         val trailingWidthDp = maxOf(miniActionsWidthDp, durationWidthDp)
-        // The measured notch zone remains reserved even if either side is switched off.
-        val hasMiniContent = photoWidthDp > 0 || trailingWidthDp > 0
+        // Keep the notch clearance exactly centred: both sides get the same slot width, with
+        // the photo centred in the left slot and actions/duration centred in the right slot.
+        val miniSideWidthDp = maxOf(photoWidthDp, trailingWidthDp)
+        val hasMiniContent = miniSideWidthDp > 0
         val contentWidthDp = if (hasMiniContent) {
-            16 + photoWidthDp + miniCallNotchGapDp + trailingWidthDp
+            16 + miniSideWidthDp * 2 + miniCallNotchGapDp
         } else 30
         ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
     } else collapsed.widthPercent
@@ -1143,6 +1145,18 @@ internal fun DynamicIsland(
                                             onCall = displayedCall,
                                             heightDp = dims.heightDp,
                                             notchGapDp = miniCallNotchGapDp,
+                                            sideWidthDp = maxOf(
+                                                if (e.call.showPhoto) (dims.heightDp - 10).coerceAtLeast(24) else 0,
+                                                if (callIncoming && e.call.showActions) {
+                                                    (if (e.actions.any { it.answer }) 36 else 0) +
+                                                        (if (e.actions.any { it.destructive || !it.answer }) 36 else 0) +
+                                                        (if (e.actions.any { it.answer } && e.actions.any { it.destructive || !it.answer }) 8 else 0)
+                                                } else if (displayedCall?.outgoing == true && e.call.showActions &&
+                                                    e.actions.any { it.destructive || !it.answer }
+                                                ) 36 else if (e.call.showDuration && displayedCall?.startTimeMs != null &&
+                                                    !callIncoming && displayedCall?.outgoing != true
+                                                ) 48 else 0,
+                                            ),
                                             incoming = callIncoming,
                                             onAction = dispatchCallAction,
                                         )
