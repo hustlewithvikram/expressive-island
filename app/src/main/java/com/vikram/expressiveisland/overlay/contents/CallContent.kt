@@ -347,12 +347,12 @@ fun CallExpandedContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = 18.dp,
+                    end = 18.dp,
                     top = CALL_EXPANDED_TOP_PAD_DP.dp,
-                    bottom = 14.dp,
+                    bottom = 16.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -360,9 +360,9 @@ fun CallExpandedContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (photo != null) {
-                ContactPhoto(bitmap = photo, size = 48.dp)
+                ContactPhoto(bitmap = photo, size = 52.dp)
             } else {
-                IconBadge(event = event, badgeSize = 48.dp, iconSize = 24.dp)
+                IconBadge(event = event, badgeSize = 52.dp, iconSize = 24.dp)
             }
             Column(modifier = Modifier.weight(1f)) {
                 TileTitle(title = event.label)
@@ -383,7 +383,7 @@ fun CallExpandedContent(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (onCall?.outgoing == true) {
                 CallControlButton(
@@ -455,7 +455,7 @@ fun CallExpandedContent(
                 color = fill,
                 contentColor = if (fill.luminance() > 0.5f) Color.Black else Color.White,
                 shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Row(
@@ -513,10 +513,10 @@ fun MiniCallContent(
     val showIncomingActions = incoming && call.showActions && (answer != null || hangUp != null)
     val showOutgoingAction = !incoming && onCall?.outgoing == true && call.showActions && hangUp != null
     val showTrailing = showIncomingActions || showOutgoingAction || showDuration
-    val avatarSize = (heightDp - 12).coerceAtLeast(18).dp
+    val avatarSize = (heightDp - 8).coerceAtLeast(24).dp
 
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (call.showPhoto) {
@@ -542,7 +542,7 @@ fun MiniCallContent(
             showIncomingActions -> {
                 if (answer != null) {
                     val fill = call.incomingAnswerColor.resolve()
-                    CallCircleButton(
+                    MiniCallActionButton(
                         icon = Icons.Rounded.Call,
                         description = "Answer",
                         container = fill,
@@ -552,7 +552,8 @@ fun MiniCallContent(
                 }
                 if (hangUp != null) {
                     val fill = call.incomingHangUpColor.resolve()
-                    CallCircleButton(
+                    if (answer != null) Spacer(modifier = Modifier.width(8.dp))
+                    MiniCallActionButton(
                         icon = Icons.Rounded.CallEnd,
                         description = "Decline",
                         container = fill,
@@ -563,7 +564,7 @@ fun MiniCallContent(
             }
             showOutgoingAction -> {
                 val fill = call.hangUpColor.resolve()
-                CallCircleButton(
+                MiniCallActionButton(
                     icon = Icons.Rounded.CallEnd,
                     description = "Cancel call",
                     container = fill,
@@ -596,6 +597,36 @@ fun MiniCallContent(
 }
 
 @Composable
+private fun MiniCallActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    container: Color,
+    content: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = container,
+        contentColor = content,
+        shape = CircleShape,
+        modifier = Modifier.size(36.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun CallControlButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
@@ -615,15 +646,15 @@ private fun CallControlButton(
         color = fill,
         contentColor = ink,
         shape = RoundedCornerShape(18.dp),
-        modifier = modifier.height(58.dp),
+        modifier = modifier.height(64.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
         ) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(21.dp))
-            Text(label, fontSize = 11.sp, maxLines = 1)
+            Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp))
+            Text(label, fontSize = 10.sp, maxLines = 1)
         }
     }
 }
