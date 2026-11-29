@@ -233,8 +233,8 @@ jobs:
         id: release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag_name }}
-          name: Expressive Island ${{ inputs.tag_name }}
+          tag_name: ${{ steps.validate.outputs.tag_name }}
+          name: Expressive Island ${{ steps.validate.outputs.tag_name }}
           body_path: release-notes.md
           files: |
             release-assets/apk/expressive-island-release.apk
@@ -245,11 +245,12 @@ jobs:
       # If any step after the changelog commit fails, remove only this version,
       # preserve other main-branch changes, and delete any partially created release/tag.
       - name: Roll back failed release transaction
-        if: ${{ always() && steps.prepare.outputs.changelog_commit != '' && (failure() || cancelled()) }}
+        if: ${{ always() && steps.validate.outputs.version != '' && (failure() || cancelled()) }}
         env:
           GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
-          TAG_NAME: ${{ inputs.tag_name }}
+          TAG_NAME: ${{ steps.validate.outputs.tag_name }}
           VERSION: ${{ steps.validate.outputs.version }}
+          BASE_TAG: ${{ steps.validate.outputs.base_tag }}
         shell: bash
         run: |
           set -euo pipefail
@@ -257,23 +258,41 @@ jobs:
           git push origin ":refs/tags/$TAG_NAME" 2>/dev/null || true
 
           git fetch origin main
+          PREPARE_COMMIT="$(git log origin/main --fixed-strings --grep="chore(release): prepare $VERSION (run $GITHUB_RUN_ID)" -1 --format=%H)"
+          if [[ -z "$PREPARE_COMMIT" ]]; then
+            echo "No release metadata commit was pushed; nothing to roll back."
+            exit 0
+          fi
           git checkout -B release-rollback origin/main
-          python3 - "$VERSION" <<'PY'
-          import json, sys
+          python3 - "$VERSION" "$BASE_TAG" <<'PY'
+          import json, re, subprocess, sys
           from pathlib import Path
 
-          version = sys.argv[1]
-          path = Path("app/src/main/assets/changelog.json")
-          entries = json.loads(path.read_text(encoding="utf-8"))
+          version, base_tag = sys.argv[1], sys.argv[2]
+          changelog_path = Path("app/src/main/assets/changelog.json")
+          entries = json.loads(changelog_path.read_text(encoding="utf-8"))
           filtered = [entry for entry in entries if entry.get("version") != version]
           if len(filtered) != len(entries):
-              path.write_text(json.dumps(filtered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              changelog_path.write_text(json.dumps(filtered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          baseline = subprocess.check_output(["git", "show", f"{base_tag}:app/build.gradle.kts"], text=True)
+          base_name = re.search(r'versionName\s*=\s*"([^"]+)"', baseline)
+          base_code = re.search(r'versionCode\s*=\s*(\d+)', baseline)
+          if not base_name or not base_code:
+              raise SystemExit("Could not recover previous version metadata from release tag.")
+          gradle_path = Path("app/build.gradle.kts")
+          gradle = gradle_path.read_text(encoding="utf-8")
+          gradle, n1 = re.subn(r'(versionName\s*=\s*")[^"]+(")', lambda m: m.group(1) + base_name.group(1) + m.group(2), gradle, count=1)
+          gradle, n2 = re.subn(r'(versionCode\s*=\s*)\d+', lambda m: m.group(1) + base_code.group(1), gradle, count=1)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("Could not safely restore version metadata.")
+          gradle_path.write_text(gradle, encoding="utf-8")
           PY
-          if ! git diff --quiet -- app/src/main/assets/changelog.json; then
+          if ! git diff --quiet -- app/src/main/assets/changelog.json app/build.gradle.kts; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add app/src/main/assets/changelog.json
-            git commit -m "chore(release): roll back failed $VERSION changelog"
+            git add app/src/main/assets/changelog.json app/build.gradle.kts
+            git commit -m "chore(release): roll back failed $VERSION (run $GITHUB_RUN_ID)"
             git push origin HEAD:main
           fi
-          echo "Rollback completed for failed release $VERSION."
+          echo "Rollback completed; version metadata restored to $BASE_TAG."
