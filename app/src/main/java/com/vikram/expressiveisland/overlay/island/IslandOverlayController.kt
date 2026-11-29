@@ -2039,6 +2039,7 @@ class IslandOverlayController(private val context: Context) {
         val event = currentEvent.value
         return when {
             expanded -> layout.expanded
+            event?.call != null && isMiniCall(event) -> layout.collapsed
             event?.call != null -> {
                 val incoming = OnCallBus.state.value?.ongoing == false
                 if (isTwoRowCall()) {
@@ -2109,7 +2110,24 @@ class IslandOverlayController(private val context: Context) {
         } else {
             OnCallBus.state.value?.ongoing == false
         }
-        return incoming && call.incomingExpandedLayout && call.showActions && event.actions.isNotEmpty()
+        return incoming && !isMiniCall(event) &&
+            call.incomingExpandedLayout && call.showActions && event.actions.isNotEmpty()
+    }
+
+    /** Whether this event is configured as a compact pill for its current call phase. */
+    private fun isMiniCall(event: IslandEvent): Boolean {
+        val call = event.call ?: return false
+        val isPreview = previewPinned && event.id == -1L
+        val previewIncoming = isPreview && previewContent.detail.contains("Incoming", ignoreCase = true)
+        val previewOutgoing = isPreview && previewContent.detail.contains("Outgoing", ignoreCase = true)
+        val liveCall = OnCallBus.state.value
+        return when {
+            previewIncoming || (!isPreview && liveCall?.ongoing == false && liveCall.outgoing != true) ->
+                call.incomingMiniCall
+            previewOutgoing || (!isPreview && liveCall?.outgoing == true) ->
+                call.outgoingMiniCall
+            else -> call.ongoingMiniCall
+        }
     }
 
     /** The extra height the expanded island claims for its bottom control row, mirroring the composable. */
