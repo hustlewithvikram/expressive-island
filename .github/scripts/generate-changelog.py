@@ -109,8 +109,7 @@ IGNORED_SUBJECT = re.compile(
     r"syntax\b|compil(?:e|ation)\b|merge\b|revert\b|"
     r"(?:update|edit|fix)\s+(?:the\s+)?(?:readme|gitignore|gitattributes)\b|"
     r"(?:fix|resolve)\s+(?:the\s+)?(?:build|compilation|lint)\b|"
-    r"upload(?:ed|ing)?\b|add\s+files?\s+via\s+upload\b|"
-    r"add\s+files?\s+via\s+upload\b)",
+    r"upload(?:ed|ing)?\b|add\s+files?\s+via\s+upload\b)",
     re.IGNORECASE,
 )
 
