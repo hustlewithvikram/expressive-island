@@ -32,7 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vikram.expressiveisland.R
 import com.vikram.expressiveisland.core.DynamicTile
 import com.vikram.expressiveisland.core.IslandPreviewCategory
+import com.vikram.expressiveisland.core.IslandPreviewBus
 import com.vikram.expressiveisland.data.CallState
+import com.vikram.expressiveisland.data.MiniCallTapAction
 import com.vikram.expressiveisland.ui.AppViewModel
 import com.vikram.expressiveisland.ui.components.ExpressiveSegmentedRow
 import com.vikram.expressiveisland.ui.screen.ColorPickerCard
@@ -87,7 +89,17 @@ internal fun PhoneTileScreen(
         PhoneSettingsTab.OUTGOING -> settings.outgoingEnabled
         PhoneSettingsTab.ONGOING -> settings.ongoingEnabled
     }
-    val previewExpanded = selectedTab == PhoneSettingsTab.ONGOING && !settings.miniCall
+    val stateMiniCall = when (selectedTab) {
+        PhoneSettingsTab.INCOMING -> settings.incomingMiniCall
+        PhoneSettingsTab.OUTGOING -> settings.outgoingMiniCall
+        PhoneSettingsTab.ONGOING -> settings.ongoingMiniCall
+    }
+    val selectedMiniTapAction = when (selectedTab) {
+        PhoneSettingsTab.INCOMING -> settings.incomingMiniTapAction
+        PhoneSettingsTab.OUTGOING -> settings.outgoingMiniTapAction
+        PhoneSettingsTab.ONGOING -> settings.ongoingMiniTapAction
+    }
+    val previewExpanded = selectedTab == PhoneSettingsTab.ONGOING && !settings.ongoingMiniCall
 
     IslandLivePreviewEffect(
         category = IslandPreviewCategory.PHONE_TILE,
@@ -108,8 +120,9 @@ internal fun PhoneTileScreen(
         // below its full visual footprint so the preview never covers controls while scrolling.
         IslandPreviewSpacer(
             extraHeightDp = if (!stateEnabled) 0 else when {
-                selectedTab == PhoneSettingsTab.INCOMING && settings.expandedIncomingLayout && !settings.miniCall -> 230
-                selectedTab == PhoneSettingsTab.ONGOING && !settings.miniCall -> 270
+                stateMiniCall -> 76
+                selectedTab == PhoneSettingsTab.INCOMING && settings.expandedIncomingLayout -> 230
+                selectedTab == PhoneSettingsTab.ONGOING -> 270
                 else -> 76
             },
         )
@@ -117,7 +130,12 @@ internal fun PhoneTileScreen(
         ExpressiveSegmentedRow(
             options = PhoneSettingsTab.entries.map { it.label },
             selectedIndex = PhoneSettingsTab.entries.indexOf(selectedTab),
-            onSelect = { selectedTab = PhoneSettingsTab.entries[it] },
+            onSelect = {
+                // Collapse the previous preview before changing its event geometry. This prevents
+                // a stale expanded touch region from covering the newly selected settings tab.
+                IslandPreviewBus.setExpandedPreview(false)
+                selectedTab = PhoneSettingsTab.entries[it]
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp),
@@ -178,9 +196,13 @@ internal fun PhoneTileScreen(
                 SettingsToggleCard(
                     shape = RoundedCornerShape(4.dp),
                     title = "Mini call",
-                    description = "Keep an incoming call in a compact pill with Answer and Decline actions.",
-                    checked = settings.miniCall,
-                    onCheckedChange = viewModel::setPhoneMiniCall,
+                    description = "Keep incoming calls in a compact pill with Answer and Decline actions.",
+                    checked = settings.incomingMiniCall,
+                    onCheckedChange = { viewModel.setPhoneMiniCall(CallState.INCOMING, it) },
+                )
+                if (settings.incomingMiniCall) MiniCallTapActionSetting(
+                    action = settings.incomingMiniTapAction,
+                    onAction = { viewModel.setPhoneMiniCallTapAction(CallState.INCOMING, it) },
                 )
                 SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
@@ -246,9 +268,13 @@ internal fun PhoneTileScreen(
                 SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
                     title = "Mini call",
-                    description = "Keep an outgoing call in a compact pill with the caller and cancel action.",
-                    checked = settings.miniCall,
-                    onCheckedChange = viewModel::setPhoneMiniCall,
+                    description = "Keep outgoing calls in a compact pill with the caller and cancel action.",
+                    checked = settings.outgoingMiniCall,
+                    onCheckedChange = { viewModel.setPhoneMiniCall(CallState.OUTGOING, it) },
+                )
+                if (settings.outgoingMiniCall) MiniCallTapActionSetting(
+                    action = settings.outgoingMiniTapAction,
+                    onAction = { viewModel.setPhoneMiniCallTapAction(CallState.OUTGOING, it) },
                 )
                 SectionLabel("Outgoing action colour")
                 ColorPickerCard(
@@ -311,26 +337,30 @@ internal fun PhoneTileScreen(
                 SettingsToggleCard(
                     shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
                     title = "Mini call",
-                    description = "Shrink a connected call into a compact pill. Tap it to reopen the call controls.",
-                    checked = settings.miniCall,
-                    onCheckedChange = viewModel::setPhoneMiniCall,
+                    description = "Keep connected calls in a compact pill with the live duration.",
+                    checked = settings.ongoingMiniCall,
+                    onCheckedChange = { viewModel.setPhoneMiniCall(CallState.ONGOING, it) },
+                )
+                if (settings.ongoingMiniCall) MiniCallTapActionSetting(
+                    action = settings.ongoingMiniTapAction,
+                    onAction = { viewModel.setPhoneMiniCallTapAction(CallState.ONGOING, it) },
                 )
 
-                if (!settings.miniCall) SettingsToggleCard(
+                if (!settings.ongoingMiniCall) SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
                     title = "Contact photo background",
                     description = "Use the caller's photo behind the expanded call controls. This never affects the compact or mini pill.",
                     checked = settings.expandedPhotoBackground,
                     onCheckedChange = viewModel::setPhoneExpandedPhotoBackground,
                 )
-                if (!settings.miniCall) SettingsToggleCard(
+                if (!settings.ongoingMiniCall) SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
                     title = "Blur background",
                     description = "Soften the contact photo to keep call controls and text readable.",
                     checked = settings.expandedPhotoBlur,
                     onCheckedChange = viewModel::setPhoneExpandedPhotoBlur,
                 )
-                if (!settings.miniCall && settings.expandedPhotoBackground && settings.expandedPhotoBlur) {
+                if (!settings.ongoingMiniCall && settings.expandedPhotoBackground && settings.expandedPhotoBlur) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             text = "Blur intensity · ${settings.expandedPhotoBlurRadius.toInt()} dp",
@@ -405,4 +435,44 @@ private fun SectionLabel(label: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp),
     )
+}
+
+
+@Composable
+private fun MiniCallTapActionSetting(
+    action: MiniCallTapAction,
+    onAction: (MiniCallTapAction) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "When the mini pill is tapped",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        ExpressiveSegmentedRow(
+            options = listOf("Expand island", "Open dialer"),
+            selectedIndex = if (action == MiniCallTapAction.EXPAND_ISLAND) 0 else 1,
+            onSelect = {
+                onAction(
+                    if (it == 0) MiniCallTapAction.EXPAND_ISLAND
+                    else MiniCallTapAction.OPEN_DIALER,
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = if (action == MiniCallTapAction.EXPAND_ISLAND) {
+                "Show the expanded island with call controls and actions."
+            } else {
+                "Open the dialer's full call screen directly."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
