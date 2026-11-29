@@ -94,6 +94,14 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "base_tag=$BASE_TAG" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null 2>&1; then
+            echo "::error::Git tag $VERSION already exists; refusing to overwrite it."
+            exit 1
+          fi
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::GitHub Release $VERSION already exists; refusing to overwrite it."
+            exit 1
+          fi
           echo "tag_name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Next release: $VERSION (versionCode $VERSION_CODE; baseline: $BASE_TAG)"
 
@@ -242,8 +250,8 @@ jobs:
           fail_on_unmatched_files: true
           prerelease: false
 
-      # If any step after the changelog commit fails, remove only this version,
-      # preserve other main-branch changes, and delete any partially created release/tag.
+      # If the release transaction fails or is cancelled, restore only its version metadata
+      # and changelog entry while preserving unrelated main-branch changes.
       - name: Roll back failed release transaction
         if: ${{ always() && steps.validate.outputs.version != '' && (failure() || cancelled()) }}
         env:
