@@ -345,6 +345,7 @@ internal fun DynamicIsland(
         emptyPill && !mediaActive -> centerExpanded
         isNormalOnly -> false
         shownEvent?.id == -1L && previewCallConnected -> tapExpanded
+        isCall && miniCallEnabled && tapExpanded -> true
         else -> forcedExpanded ?: tapExpanded
     }
 
