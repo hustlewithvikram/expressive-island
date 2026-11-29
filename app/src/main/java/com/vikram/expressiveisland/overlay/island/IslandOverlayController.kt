@@ -2122,7 +2122,7 @@ class IslandOverlayController(private val context: Context) {
         val previewOutgoing = isPreview && previewContent.detail.contains("Outgoing", ignoreCase = true)
         val liveCall = OnCallBus.state.value
         return when {
-            previewIncoming || (!isPreview && liveCall?.ongoing == false && liveCall.outgoing != true) ->
+            previewIncoming || (!isPreview && liveCall?.ongoing == false && liveCall?.outgoing != true) ->
                 call.incomingMiniCall
             previewOutgoing || (!isPreview && liveCall?.outgoing == true) ->
                 call.outgoingMiniCall
