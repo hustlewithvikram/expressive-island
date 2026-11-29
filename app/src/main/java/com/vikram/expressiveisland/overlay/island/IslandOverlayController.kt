@@ -846,14 +846,28 @@ class IslandOverlayController(private val context: Context) {
                     }
 
                     MotionEvent.ACTION_OUTSIDE -> {
+                        val callSurface = currentEvent.value?.call != null
                         if (expanded && !previewPinned && notificationTextExpanded.value) {
                             notificationTextExpanded.value = false
                             notificationTextExtraHeightDp.value = 0
                             syncWindowSize()
                             true
+                        } else if (expanded && callSurface && phoneSettings.collapseOnOutsideTouch) {
+                            if (previewPinned) {
+                                // Keep the settings preview's forced geometry in sync with its
+                                // interactive mini-pill state when the user taps outside it.
+                                previewExpanded = false
+                                expanded = false
+                                forcedExpanded.value = false
+                                IslandPreviewBus.setExpandedPreview(false)
+                                syncWindowSize()
+                            } else {
+                                collapseRequest.value++
+                            }
+                            true
                         } else if (previewPinned) {
                             false
-                        } else if (expanded) {
+                        } else if (expanded && !callSurface) {
                             collapseRequest.value++
                             true
                         } else {
