@@ -421,28 +421,21 @@ fun CallExpandedContent(
                     it.label.contains("hold", ignoreCase = true) ||
                         it.label.contains("resume", ignoreCase = true)
                 }
-                CallControlButton(
-                    icon = when {
-                        previewHeld || holdAction?.label?.contains("resume", true) == true -> Icons.Rounded.PlayArrow
-                        !isPreview && holdAction == null -> Icons.Rounded.OpenInNew
-                        else -> Icons.Rounded.Pause
-                    },
-                    label = when {
-                        previewHeld || holdAction?.label?.contains("resume", true) == true -> "Resume"
-                        !isPreview && holdAction == null -> "Dialer"
-                        else -> "Hold"
-                    },
-                    active = previewHeld || holdAction?.label?.contains("resume", true) == true,
-                    activeColor = activeFill,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        when {
-                            isPreview -> previewHeld = !previewHeld
-                            holdAction != null -> onAction(holdAction)
-                            else -> onOpen() // Android exposes no public hold API; open the dialer's in-call UI.
-                        }
-                    },
-                )
+                if (holdAction != null || isPreview) {
+                    CallControlButton(
+                        icon = if (previewHeld || holdAction?.label?.contains("resume", true) == true) {
+                            Icons.Rounded.PlayArrow
+                        } else Icons.Rounded.Pause,
+                        label = if (previewHeld || holdAction?.label?.contains("resume", true) == true) "Resume" else "Hold",
+                        active = previewHeld || holdAction?.label?.contains("resume", true) == true,
+                        activeColor = activeFill,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (isPreview) previewHeld = !previewHeld
+                            else holdAction?.let(onAction)
+                        },
+                    )
+                }
                 CallControlButton(
                     icon = Icons.Rounded.OpenInNew,
                     label = "Open",
