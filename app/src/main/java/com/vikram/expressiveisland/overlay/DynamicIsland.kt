@@ -322,8 +322,9 @@ internal fun DynamicIsland(
     }
     val isAssistantNormalOnly =
         shownEvent?.assistant != null && !shownEvent.assistant.displayAnswerInCutout
-    // Ringing calls keep their compact/answer layout. Connected calls can expand into full controls.
-    val isNormalOnly = (isCall && callIncoming) || isAssistantNormalOnly || shownEvent?.normalOnly == true
+    // Ringing calls are normally pill-only, but mini-call mode can expand into the answer/decline UI.
+    val isNormalOnly = (isCall && callIncoming && shownEvent?.call?.miniCall != true) ||
+        isAssistantNormalOnly || shownEvent?.normalOnly == true
     val centerExpanded = emptyPill && cameraHoleQuickActions && tapExpanded
 
     val isExpanded = when {
@@ -334,8 +335,8 @@ internal fun DynamicIsland(
         else -> forcedExpanded ?: tapExpanded
     }
 
-    val callTiny = isCall && shownEvent?.call?.miniCall == true &&
-        !callIncoming && displayedCall?.outgoing != true && !isExpanded
+    // Mini-call is a presentation mode for every call phase: incoming, dialing and connected.
+    val callTiny = isCall && shownEvent?.call?.miniCall == true && !isExpanded
 
     var miniCallNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(callTiny, displayedCall?.startTimeMs, shownEvent?.call?.showDuration) {
@@ -361,14 +362,23 @@ internal fun DynamicIsland(
         } else null
         cutoutWidthPx?.let { (it / densityContext.density).roundToInt() }?.takeIf { it > 0 } ?: 16
     }
-    // The centre clearance is twice the measured notch width, plus breathing room on both sides.
-    // Reserve one measured notch width plus balanced side breathing room.
-    // The old 2x reservation made the mini pill unnecessarily wide.
+    // Reserve the measured notch width plus balanced breathing room on both sides.
     val miniCallNotchGapDp = notchWidthDp + 12
     val miniCallWidthPercent = if (callTiny) {
         val options = shownEvent?.call
         val photoWidthDp = if (options?.showPhoto == true) (collapsed.heightDp - 12).coerceAtLeast(18) else 0
-        val durationWidthDp = if (options?.showDuration == true && miniDurationLabel != null) {
+        val miniActionCount = when {
+            callIncoming && options?.showActions == true ->
+                (if (shownEvent.actions.any { it.answer }) 1 else 0) +
+                    (if (shownEvent.actions.any { it.destructive || !it.answer }) 1 else 0)
+            displayedCall?.outgoing == true && options?.showActions == true &&
+                shownEvent.actions.any { it.destructive || !it.answer } -> 1
+            else -> 0
+        }
+        val miniActionsWidthDp = if (miniActionCount > 0) miniActionCount * 40 + (miniActionCount - 1) * 4 else 0
+        val durationWidthDp = if (!callIncoming && displayedCall?.outgoing != true &&
+            options?.showDuration == true && miniDurationLabel != null
+        ) {
             val textPx = 13f * densityContext.density
             val measuredPx = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 textSize = textPx
@@ -376,10 +386,11 @@ internal fun DynamicIsland(
             }.measureText(miniDurationLabel)
             (measuredPx / densityContext.density).roundToInt() + 4
         } else 0
-        // Always reserve the notch exclusion zone, even when only one element is visible.
-        val hasMiniContent = photoWidthDp > 0 || durationWidthDp > 0
+        val trailingWidthDp = maxOf(miniActionsWidthDp, durationWidthDp)
+        // The measured notch zone remains reserved even if either side is switched off.
+        val hasMiniContent = photoWidthDp > 0 || trailingWidthDp > 0
         val contentWidthDp = if (hasMiniContent) {
-            12 + photoWidthDp + miniCallNotchGapDp + durationWidthDp
+            12 + photoWidthDp + miniCallNotchGapDp + trailingWidthDp
         } else 30
         ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
     } else collapsed.widthPercent
@@ -430,7 +441,7 @@ internal fun DynamicIsland(
     val hasTimerActions = shownEvent?.timer?.showActions == true && shownEvent.actions.isNotEmpty()
     // Settings previews use a synthetic call event (id = -1) and do not publish a fake call to
     // OnCallBus. Treat that event as incoming too, so preview and real ringing calls share geometry.
-    val callTwoRow = isCall &&
+    val callTwoRow = isCall && !callTiny &&
         shownEvent?.call?.incomingExpandedLayout == true &&
         callIncoming &&
         shownEvent.call.showActions &&
@@ -503,6 +514,10 @@ internal fun DynamicIsland(
 
             isCall && shownEvent?.call?.incomingExpandedLayout == true &&
                     callIncoming && shownEvent.call.showActions && shownEvent.actions.isNotEmpty() ->
+                com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp()
+
+            isCall && isExpanded && callIncoming &&
+                shownEvent?.call?.showActions == true ->
                 com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp()
 
             isCall && isExpanded ->
@@ -1096,6 +1111,15 @@ internal fun DynamicIsland(
                                             onCall = displayedCall,
                                             heightDp = dims.heightDp,
                                             notchGapDp = miniCallNotchGapDp,
+                                            incoming = callIncoming,
+                                            onAction = dispatchCallAction,
+                                        )
+                                    } else if (e.call != null && showExpanded && callIncoming) {
+                                        IncomingCallExpandedContent(
+                                            event = e,
+                                            call = e.call,
+                                            onCall = displayedCall,
+                                            onAction = dispatchCallAction,
                                         )
                                     } else if (e.call != null && showExpanded && !callIncoming) {
                                         CallExpandedContent(
