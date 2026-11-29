@@ -27,7 +27,7 @@ jobs:
         id: validate
         shell: bash
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           BASE_TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
@@ -97,11 +97,12 @@ jobs:
           echo "tag_name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Next release: $VERSION (versionCode $VERSION_CODE; baseline: $BASE_TAG)"
 
-      - name: Generate release notes and update in-app changelog
+      - name: Generate release notes and prepare version metadata
         id: prepare
         shell: bash
         env:
           VERSION: ${{ steps.validate.outputs.version }}
+          VERSION_CODE: ${{ steps.validate.outputs.version_code }}
           BASE_TAG: ${{ steps.validate.outputs.base_tag }}
         run: |
           set -euo pipefail
@@ -111,41 +112,44 @@ jobs:
             --output release-notes.md \
             --json-output changelog-entry.json
 
-          # Keep an exact rollback copy before touching the tracked JSON.
-          cp app/src/main/assets/changelog.json "$RUNNER_TEMP/changelog.json.before"
-
-          python3 - "$VERSION" <<'PY'
-          import json, sys
+          python3 - "$VERSION" "$VERSION_CODE" <<'PY'
+          import json, re, sys
           from pathlib import Path
 
-          version = sys.argv[1]
+          version, version_code = sys.argv[1], int(sys.argv[2])
           changelog_path = Path("app/src/main/assets/changelog.json")
-          entry_path = Path("changelog-entry.json")
           entries = json.loads(changelog_path.read_text(encoding="utf-8"))
-          entry = json.loads(entry_path.read_text(encoding="utf-8"))
+          entry = json.loads(Path("changelog-entry.json").read_text(encoding="utf-8"))
           if entry.get("version") != version:
-              raise SystemExit("Generated changelog version does not match the requested release version.")
-          required = ("features", "bugfixes", "improvements")
-          if any(not isinstance(entry.get(key), list) for key in required):
+              raise SystemExit("Generated changelog version does not match calculated version.")
+          keys = ("features", "bugfixes", "improvements")
+          if any(not isinstance(entry.get(key), list) for key in keys):
               raise SystemExit("Generated changelog entry has an invalid schema.")
-          if not any(entry[key] for key in required):
+          if not any(entry[key] for key in keys):
               raise SystemExit("No user-facing changes were detected; refusing to publish an empty changelog.")
           entries.insert(0, entry)
           changelog_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          # Re-read to catch malformed output before committing it.
+
+          gradle_path = Path("app/build.gradle.kts")
+          gradle = gradle_path.read_text(encoding="utf-8")
+          gradle, name_count = re.subn(r'(versionName\s*=\s*")[^"]+(")', lambda m: m.group(1) + version + m.group(2), gradle, count=1)
+          gradle, code_count = re.subn(r'(versionCode\s*=\s*)\d+', lambda m: m.group(1) + str(version_code), gradle, count=1)
+          if name_count != 1 or code_count != 1:
+              raise SystemExit("Could not safely update versionName/versionCode in app/build.gradle.kts.")
+          gradle_path.write_text(gradle, encoding="utf-8")
           json.loads(changelog_path.read_text(encoding="utf-8"))
           PY
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/assets/changelog.json
-          git commit -m "chore(release): add changelog for $VERSION"
+          git add app/src/main/assets/changelog.json app/build.gradle.kts
+          git commit -m "chore(release): prepare $VERSION (run $GITHUB_RUN_ID)"
           git push origin HEAD:main
 
           RELEASE_SOURCE_SHA="$(git rev-parse HEAD)"
           echo "release_source_sha=$RELEASE_SOURCE_SHA" >> "$GITHUB_OUTPUT"
           echo "changelog_commit=$RELEASE_SOURCE_SHA" >> "$GITHUB_OUTPUT"
-          echo "Updated changelog.json and pushed release source $RELEASE_SOURCE_SHA"
+          echo "Prepared $VERSION (versionCode $VERSION_CODE) at $RELEASE_SOURCE_SHA"
 
       - name: Trigger and wait for release APK and AAB builds
         id: builds
