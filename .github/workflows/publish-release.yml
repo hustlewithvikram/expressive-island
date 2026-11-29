@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Version tag to publish (for example 0.1.6)"
+        description: "Stable version to publish (for example 0.1.8)"
         required: true
         type: string
 
@@ -20,7 +20,7 @@ jobs:
   publish:
     name: Build and publish release
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - name: Checkout main release source
         uses: actions/checkout@v4
@@ -28,141 +28,216 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Validate version tag
+      - name: Validate release version and existing changelog
+        id: validate
         shell: bash
         env:
           TAG_NAME: ${{ inputs.tag_name }}
         run: |
           set -euo pipefail
-          if [[ ! "$TAG_NAME" =~ ^(v)?[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
-            echo "::error::Invalid version tag: $TAG_NAME"
+          if [[ ! "$TAG_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Use a stable semantic version such as 0.1.8 (pre-release suffixes are not accepted)."
             exit 1
           fi
           VERSION="${TAG_NAME#v}"
-          echo "Preparing release $VERSION from main."
-          echo "Release notes will be generated from user-facing commits since the latest stable tag."
+          python3 - "$VERSION" app/src/main/assets/changelog.json <<'PY'
+          import json, re, sys
+          from pathlib import Path
 
-      - name: Trigger and wait for both signed builds
+          version = tuple(map(int, sys.argv[1].split(".")))
+          path = Path(sys.argv[2])
+          try:
+              entries = json.loads(path.read_text(encoding="utf-8"))
+          except Exception as exc:
+              raise SystemExit(f"Invalid changelog.json: {exc}")
+          if not isinstance(entries, list):
+              raise SystemExit("changelog.json must contain a JSON array.")
+          versions = []
+          for entry in entries:
+              if not isinstance(entry, dict) or not isinstance(entry.get("version"), str):
+                  raise SystemExit("Every changelog entry must be an object with a version string.")
+              raw = entry["version"]
+              if not re.fullmatch(r"\d+\.\d+\.\d+", raw):
+                  raise SystemExit(f"Invalid existing changelog version: {raw}")
+              versions.append((tuple(map(int, raw.split("."))), raw))
+          if any(raw == sys.argv[1] for _, raw in versions):
+              raise SystemExit(f"Version {sys.argv[1]} already exists in changelog.json.")
+          if versions and version <= max(item[0] for item in versions):
+              raise SystemExit("The release version must be greater than every version already in changelog.json.")
+          PY
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
+            echo "::error::Git tag $TAG_NAME already exists. Refusing to overwrite a published release."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Validated new release version: $VERSION"
+
+      - name: Generate release notes and update in-app changelog
+        id: prepare
+        shell: bash
+        env:
+          VERSION: ${{ steps.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/generate-changelog.py \
+            --version "$VERSION" \
+            --output release-notes.md \
+            --json-output changelog-entry.json
+
+          # Keep an exact rollback copy before touching the tracked JSON.
+          cp app/src/main/assets/changelog.json "$RUNNER_TEMP/changelog.json.before"
+
+          python3 - "$VERSION" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          changelog_path = Path("app/src/main/assets/changelog.json")
+          entry_path = Path("changelog-entry.json")
+          entries = json.loads(changelog_path.read_text(encoding="utf-8"))
+          entry = json.loads(entry_path.read_text(encoding="utf-8"))
+          if entry.get("version") != version:
+              raise SystemExit("Generated changelog version does not match the requested release version.")
+          required = ("features", "bugfixes", "improvements")
+          if any(not isinstance(entry.get(key), list) for key in required):
+              raise SystemExit("Generated changelog entry has an invalid schema.")
+          if not any(entry[key] for key in required):
+              raise SystemExit("No user-facing changes were detected; refusing to publish an empty changelog.")
+          entries.insert(0, entry)
+          changelog_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          # Re-read to catch malformed output before committing it.
+          json.loads(changelog_path.read_text(encoding="utf-8"))
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/changelog.json
+          git commit -m "chore(release): add changelog for $VERSION"
+          git push origin HEAD:main
+
+          RELEASE_SOURCE_SHA="$(git rev-parse HEAD)"
+          echo "release_source_sha=$RELEASE_SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "changelog_commit=$RELEASE_SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "Updated changelog.json and pushed release source $RELEASE_SOURCE_SHA"
+
+      - name: Trigger and wait for release APK and AAB builds
         id: builds
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
+          RELEASE_SOURCE_SHA: ${{ steps.prepare.outputs.release_source_sha }}
         run: |
           set -euo pipefail
-
-          # Capture the start time before dispatching either workflow so both
-          # runs can be identified even if GitHub takes a few seconds to list them.
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "::error::EXPRESSIVE_RELEASE_TOKEN is required to dispatch and monitor the build workflows."
+            exit 1
+          fi
           STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          RELEASE_SOURCE_SHA="$(git rev-parse HEAD)"
-          echo "Release source commit: $RELEASE_SOURCE_SHA"
 
-          echo "Starting signed release APK build..."
           gh workflow run build-release-apk.yml --ref main --repo "$GITHUB_REPOSITORY"
-
-          echo "Starting signed Play Store APK/AAB build..."
-          gh workflow run build-playstore-apk-aab.yml --ref main --repo "$GITHUB_REPOSITORY"
+          gh workflow run build-aab.yml --ref main --repo "$GITHUB_REPOSITORY"
 
           find_run_id() {
             local workflow_file="$1"
             gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow_file/runs" \
-              -f branch=main \
-              -f event=workflow_dispatch \
-              -F per_page=50 \
-              --jq ".workflow_runs[]
-                | select(.head_sha == \"$RELEASE_SOURCE_SHA\" and .created_at >= \"$STARTED_AT\")
-                | .id" | head -n 1
+              -f branch=main -f event=workflow_dispatch -F per_page=50 \
+              --jq ".workflow_runs[] | select(.head_sha == \"$RELEASE_SOURCE_SHA\" and .created_at >= \"$STARTED_AT\") | .id" | head -n 1
           }
 
-          RELEASE_RUN_ID=""
-          PLAYSTORE_RUN_ID=""
-
-          # Allow GitHub's Actions API time to expose both newly dispatched runs.
+          APK_RUN_ID=""
+          AAB_RUN_ID=""
           for attempt in {1..60}; do
-            if [[ -z "$RELEASE_RUN_ID" ]]; then
-              RELEASE_RUN_ID="$(find_run_id "build-release-apk.yml")"
-            fi
-            if [[ -z "$PLAYSTORE_RUN_ID" ]]; then
-              PLAYSTORE_RUN_ID="$(find_run_id "build-playstore-apk-aab.yml")"
-            fi
-
-            if [[ -n "$RELEASE_RUN_ID" && -n "$PLAYSTORE_RUN_ID" ]]; then
-              break
-            fi
+            [[ -n "$APK_RUN_ID" ]] || APK_RUN_ID="$(find_run_id build-release-apk.yml)"
+            [[ -n "$AAB_RUN_ID" ]] || AAB_RUN_ID="$(find_run_id build-aab.yml)"
+            [[ -n "$APK_RUN_ID" && -n "$AAB_RUN_ID" ]] && break
             sleep 10
           done
-
-          if [[ -z "$RELEASE_RUN_ID" || -z "$PLAYSTORE_RUN_ID" ]]; then
-            echo "::error::Timed out waiting for both signed build workflows to start."
-            echo "Release APK run: ${RELEASE_RUN_ID:-not found}"
-            echo "Play Store run: ${PLAYSTORE_RUN_ID:-not found}"
+          if [[ -z "$APK_RUN_ID" || -z "$AAB_RUN_ID" ]]; then
+            echo "::error::Timed out waiting for both build workflows to start."
             exit 1
           fi
 
-          echo "Release APK workflow run: $RELEASE_RUN_ID"
-          echo "Play Store workflow run: $PLAYSTORE_RUN_ID"
-          echo "release_run_id=$RELEASE_RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "playstore_run_id=$PLAYSTORE_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Waiting for release APK build $APK_RUN_ID..."
+          gh run watch "$APK_RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
+          echo "Waiting for AAB build $AAB_RUN_ID..."
+          gh run watch "$AAB_RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
+          echo "apk_run_id=$APK_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "aab_run_id=$AAB_RUN_ID" >> "$GITHUB_OUTPUT"
 
-          # Both builds are already running. Wait for each and fail immediately
-          # if either workflow fails; publishing never proceeds with partial assets.
-          echo "Waiting for signed release APK build..."
-          gh run watch "$RELEASE_RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
-
-          echo "Waiting for signed Play Store APK/AAB build..."
-          gh run watch "$PLAYSTORE_RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
-
-          echo "Both signed build workflows completed successfully."
-      - name: Download signed build artifacts
+      - name: Download release APK and AAB artifacts
         env:
           GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p release-assets/release release-assets/playstore
-          gh run download "${{ steps.builds.outputs.release_run_id }}" \
+          mkdir -p release-assets/apk release-assets/aab
+          gh run download "${{ steps.builds.outputs.apk_run_id }}" \
             --repo "$GITHUB_REPOSITORY" --name expressive-island-release \
-            --dir release-assets/release
-          gh run download "${{ steps.builds.outputs.playstore_run_id }}" \
-            --repo "$GITHUB_REPOSITORY" --name expressive-island-playstore \
-            --dir release-assets/playstore
+            --dir release-assets/apk
+          gh run download "${{ steps.builds.outputs.aab_run_id }}" \
+            --repo "$GITHUB_REPOSITORY" --name expressive-island-aab \
+            --dir release-assets/aab
 
-      - name: Generate release notes using the shared changelog generator
-        shell: bash
-        env:
-          TAG_NAME: ${{ inputs.tag_name }}
-        run: |
-          set -euo pipefail
-          VERSION="${TAG_NAME#v}"
-          python3 .github/scripts/generate-changelog.py --version "$VERSION" --output release-notes.md
-          echo "Generated release notes:"
-          cat release-notes.md
-
-      - name: Verify release assets
+      - name: Verify release artifacts
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_APK="release-assets/release/expressive-island-release.apk"
-          PLAYSTORE_APK="release-assets/playstore/expressive-island-playstore.apk"
-          PLAYSTORE_AAB="release-assets/playstore/expressive-island-playstore.aab"
-          for file in "$RELEASE_APK" "$PLAYSTORE_APK" "$PLAYSTORE_AAB"; do
+          APK="release-assets/apk/expressive-island-release.apk"
+          AAB="release-assets/aab/expressive-island.aab"
+          for file in "$APK" "$AAB"; do
             if [[ ! -s "$file" ]]; then
-              echo "::error::Missing or empty artifact: $file"
+              echo "::error::Missing or empty release artifact: $file"
               exit 1
             fi
           done
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
-          "$APKSIGNER" verify --verbose "$RELEASE_APK"
-          "$APKSIGNER" verify --verbose "$PLAYSTORE_APK"
-          jarsigner -verify "$PLAYSTORE_AAB"
+          "$APKSIGNER" verify --verbose "$APK"
+          jarsigner -verify "$AAB"
 
-      - name: Create or update GitHub Release
+      - name: Create GitHub Release
+        id: release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag_name }}
           name: Expressive Island ${{ inputs.tag_name }}
           body_path: release-notes.md
           files: |
-            release-assets/release/expressive-island-release.apk
-            release-assets/playstore/expressive-island-playstore.apk
-            release-assets/playstore/expressive-island-playstore.aab
+            release-assets/apk/expressive-island-release.apk
+            release-assets/aab/expressive-island.aab
           fail_on_unmatched_files: true
           prerelease: false
+
+      # If any step after the changelog commit fails, remove only this version,
+      # preserve other main-branch changes, and delete any partially created release/tag.
+      - name: Roll back failed release transaction
+        if: failure() && steps.prepare.outputs.changelog_commit != ''
+        env:
+          GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
+          TAG_NAME: ${{ inputs.tag_name }}
+          VERSION: ${{ steps.validate.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release delete "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+          git push origin ":refs/tags/$TAG_NAME" 2>/dev/null || true
+
+          git fetch origin main
+          git checkout -B release-rollback origin/main
+          python3 - "$VERSION" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          path = Path("app/src/main/assets/changelog.json")
+          entries = json.loads(path.read_text(encoding="utf-8"))
+          filtered = [entry for entry in entries if entry.get("version") != version]
+          if len(filtered) != len(entries):
+              path.write_text(json.dumps(filtered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          if ! git diff --quiet -- app/src/main/assets/changelog.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/src/main/assets/changelog.json
+            git commit -m "chore(release): roll back failed $VERSION changelog"
+            git push origin HEAD:main
+          fi
+          echo "Rollback completed for failed release $VERSION."
