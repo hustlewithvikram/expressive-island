@@ -358,7 +358,7 @@ fun CallExpandedContent(
                     start = 20.dp,
                     end = 20.dp,
                     top = CALL_EXPANDED_TOP_PAD_DP.dp,
-                    bottom = 20.dp,
+                    bottom = 8.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(CALL_EXPANDED_ROW_GAP_DP.dp),
         ) {
@@ -753,9 +753,9 @@ internal fun callExpandedExtraDp(showHangUp: Boolean): Int =
     CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_TOGGLE_DP +
         if (showHangUp) CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_HANGUP_DP else 0
 
-private const val CALL_EXPANDED_ROW_GAP_DP = 14
+private const val CALL_EXPANDED_ROW_GAP_DP = 12
 private const val CALL_EXPANDED_TOGGLE_DP = 68
-private const val CALL_EXPANDED_HANGUP_DP = 56
+private const val CALL_EXPANDED_HANGUP_DP = 54
 
 
 
