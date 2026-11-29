@@ -445,7 +445,7 @@ fun CallExpandedContent(
                     )
                 }
                 CallControlButton(
-                    icon = Icons.Rounded.AddCall,
+                    icon = Icons.Rounded.Call,
                     label = "Add call",
                     active = false,
                     activeColor = activeFill,
