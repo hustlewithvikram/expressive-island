@@ -362,7 +362,9 @@ internal fun DynamicIsland(
         cutoutWidthPx?.let { (it / densityContext.density).roundToInt() }?.takeIf { it > 0 } ?: 16
     }
     // The centre clearance is twice the measured notch width, plus breathing room on both sides.
-    val miniCallNotchGapDp = notchWidthDp * 2 + 16
+    // Reserve one measured notch width plus balanced side breathing room.
+    // The old 2x reservation made the mini pill unnecessarily wide.
+    val miniCallNotchGapDp = notchWidthDp + 12
     val miniCallWidthPercent = if (callTiny) {
         val options = shownEvent?.call
         val photoWidthDp = if (options?.showPhoto == true) (collapsed.heightDp - 12).coerceAtLeast(18) else 0
@@ -374,13 +376,11 @@ internal fun DynamicIsland(
             }.measureText(miniDurationLabel)
             (measuredPx / densityContext.density).roundToInt() + 4
         } else 0
-        // Match MiniCallContent's 6dp outer inset on both sides and its actual centre spacer.
-        val contentWidthDp = when {
-            photoWidthDp > 0 && durationWidthDp > 0 -> 12 + photoWidthDp + miniCallNotchGapDp + durationWidthDp
-            photoWidthDp > 0 -> 12 + photoWidthDp
-            durationWidthDp > 0 -> 12 + durationWidthDp
-            else -> 30
-        }
+        // Always reserve the notch exclusion zone, even when only one element is visible.
+        val hasMiniContent = photoWidthDp > 0 || durationWidthDp > 0
+        val contentWidthDp = if (hasMiniContent) {
+            12 + photoWidthDp + miniCallNotchGapDp + durationWidthDp
+        } else 30
         ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
     } else collapsed.widthPercent
 
