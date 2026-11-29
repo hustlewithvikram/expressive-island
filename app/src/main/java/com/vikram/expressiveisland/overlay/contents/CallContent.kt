@@ -457,12 +457,23 @@ fun CallExpandedContent(
 
         if (call.showActions && hangUp != null) {
             val fill = call.expandedHangUpColor.resolve()
+            val hangUpInteraction = remember { MutableInteractionSource() }
+            val hangUpPressed by hangUpInteraction.collectIsPressedAsState()
+            val hangUpScale by animateFloatAsState(
+                targetValue = if (hangUpPressed) 0.96f else 1f,
+                animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
+                label = "call-hangup-press-scale",
+            )
             Surface(
                 onClick = { onAction(hangUp) },
+                interactionSource = hangUpInteraction,
                 color = fill,
                 contentColor = if (fill.luminance() > 0.5f) Color.Black else Color.White,
                 shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth().height(CALL_EXPANDED_HANGUP_DP.dp),
+                modifier = Modifier.fillMaxWidth().height(CALL_EXPANDED_HANGUP_DP.dp).graphicsLayer {
+                    scaleX = hangUpScale
+                    scaleY = hangUpScale
+                },
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Row(
