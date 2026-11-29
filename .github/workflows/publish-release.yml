@@ -53,7 +53,7 @@ jobs:
           from pathlib import Path
 
           version = tuple(map(int, sys.argv[1].split(".")))
-          base_match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)", sys.argv[2])
+          base_match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", sys.argv[2])
           if not base_match:
               raise SystemExit(f"Latest published release tag is not a stable semantic version: {sys.argv[2]}")
           base_version = tuple(map(int, base_match.groups()))
@@ -87,14 +87,9 @@ jobs:
               raise SystemExit(f"Version {sys.argv[1]} already exists in changelog.json.")
           if versions and version <= max(item[0] for item in versions):
               raise SystemExit("The release version must be greater than every version already in changelog.json.")
+          if not versions or versions[0][0] != base_version:
+              raise SystemExit("The newest changelog.json entry does not match the latest successfully published GitHub Release. Reconcile it before publishing.")
           import subprocess
-          tag_versions = []
-          for tag in subprocess.check_output(["git", "tag", "--list"], text=True).splitlines():
-              match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", tag)
-              if match:
-                  tag_versions.append(tuple(map(int, match.groups())))
-          if tag_versions and version <= max(tag_versions):
-              raise SystemExit("The release version must be greater than every existing stable Git tag.")
 
           # The APK/AAB must carry the same version as the GitHub release.
           gradle_path = Path("app/build.gradle.kts")
@@ -108,17 +103,14 @@ jobs:
               raise SystemExit("Could not read versionCode from app/build.gradle.kts.")
           current_code = int(code_match.group(1))
 
-          previous = [(v, tag) for tag in subprocess.check_output(["git", "tag", "--list"], text=True).splitlines()
-                      if (m := re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", tag))
-                      and (v := tuple(map(int, m.groups()))) < version]
-          if previous:
-              previous_tag = max(previous)[1]
-              previous_gradle = subprocess.check_output(
-                  ["git", "show", f"{previous_tag}:app/build.gradle.kts"], text=True
-              )
-              previous_code_match = re.search(r'versionCode\s*=\s*(\d+)', previous_gradle)
-              if previous_code_match and current_code <= int(previous_code_match.group(1)):
-                  raise SystemExit("versionCode must be greater than the versionCode in the previous stable release.")
+          previous_gradle = subprocess.check_output(
+              ["git", "show", f"{sys.argv[2]}:app/build.gradle.kts"], text=True
+          )
+          previous_code_match = re.search(r'versionCode\s*=\s*(\d+)', previous_gradle)
+          if not previous_code_match:
+              raise SystemExit("Could not read versionCode from the latest published release tag.")
+          if current_code <= int(previous_code_match.group(1)):
+              raise SystemExit("versionCode must be greater than the versionCode in the latest published release.")
           PY
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
             echo "::error::Git tag $TAG_NAME already exists. Refusing to overwrite a published release."
