@@ -65,6 +65,7 @@ import com.vikram.expressiveisland.data.CutoutColor
 import com.vikram.expressiveisland.data.IconSource
 import com.vikram.expressiveisland.data.PillWidgetType
 import com.vikram.expressiveisland.data.NetworkSpeedFormat
+import com.vikram.expressiveisland.data.MiniCallTapAction
 import com.vikram.expressiveisland.data.PillBatteryStyle
 import com.vikram.expressiveisland.data.PillClockFormat
 import com.vikram.expressiveisland.data.IslandDimensions
@@ -303,6 +304,17 @@ internal fun DynamicIsland(
             outgoing = previewOutgoing && !previewCallConnected,
         )
     } else liveCall
+    val miniCallEnabled = when {
+        callIncoming -> shownEvent?.call?.incomingMiniCall == true
+        displayedCall?.outgoing == true || previewOutgoing -> shownEvent?.call?.outgoingMiniCall == true
+        else -> shownEvent?.call?.ongoingMiniCall == true
+    }
+    val miniCallTapAction = when {
+        callIncoming -> shownEvent?.call?.incomingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
+        displayedCall?.outgoing == true || previewOutgoing ->
+            shownEvent?.call?.outgoingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
+        else -> shownEvent?.call?.ongoingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
+    }
     val dispatchCallAction: (IslandAction) -> Unit = { action ->
         if (shownEvent?.id == -1L) {
             when {
@@ -324,7 +336,7 @@ internal fun DynamicIsland(
     val isAssistantNormalOnly =
         shownEvent?.assistant != null && !shownEvent.assistant.displayAnswerInCutout
     // Ringing calls are normally pill-only, but mini-call mode can expand into the answer/decline UI.
-    val isNormalOnly = (isCall && callIncoming && shownEvent?.call?.miniCall != true) ||
+    val isNormalOnly = (isCall && callIncoming && !miniCallEnabled) ||
         isAssistantNormalOnly || shownEvent?.normalOnly == true
     val centerExpanded = emptyPill && cameraHoleQuickActions && tapExpanded
 
@@ -337,7 +349,7 @@ internal fun DynamicIsland(
     }
 
     // Mini-call is a presentation mode for every call phase: incoming, dialing and connected.
-    val callTiny = isCall && shownEvent?.call?.miniCall == true && !isExpanded
+    val callTiny = isCall && miniCallEnabled && !isExpanded
 
     var miniCallNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(callTiny, displayedCall?.startTimeMs, shownEvent?.call?.showDuration) {
@@ -367,7 +379,7 @@ internal fun DynamicIsland(
     val miniCallNotchGapDp = notchWidthDp + 12
     val miniCallWidthPercent = if (callTiny) {
         val options = shownEvent?.call
-        val photoWidthDp = if (options?.showPhoto == true) (collapsed.heightDp - 12).coerceAtLeast(18) else 0
+        val photoWidthDp = if (options?.showPhoto == true) (collapsed.heightDp - 10).coerceAtLeast(24) else 0
         val miniActions = shownEvent?.actions.orEmpty()
         val miniActionCount = when {
             callIncoming && options?.showActions == true ->
@@ -377,7 +389,7 @@ internal fun DynamicIsland(
                 miniActions.any { it.destructive || !it.answer } -> 1
             else -> 0
         }
-        val miniActionsWidthDp = if (miniActionCount > 0) miniActionCount * 40 + (miniActionCount - 1) * 4 else 0
+        val miniActionsWidthDp = if (miniActionCount > 0) miniActionCount * 36 + (miniActionCount - 1) * 8 else 0
         val durationWidthDp = if (!callIncoming && displayedCall?.outgoing != true &&
             options?.showDuration == true && miniDurationLabel != null
         ) {
@@ -392,7 +404,7 @@ internal fun DynamicIsland(
         // The measured notch zone remains reserved even if either side is switched off.
         val hasMiniContent = photoWidthDp > 0 || trailingWidthDp > 0
         val contentWidthDp = if (hasMiniContent) {
-            12 + photoWidthDp + miniCallNotchGapDp + trailingWidthDp
+            16 + photoWidthDp + miniCallNotchGapDp + trailingWidthDp
         } else 30
         ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
     } else collapsed.widthPercent
@@ -954,6 +966,22 @@ internal fun DynamicIsland(
 
                                         // While typing a reply, ignore taps on the surface itself.
                                         if (replying) return@detectTapGestures
+
+                                        // A mini call has an explicit, per-state tap destination. Keep
+                                        // the pill collapsed when opening the dialer; otherwise morph
+                                        // directly into the expanded call controls.
+                                        if (isCall && callTiny) {
+                                            when (miniCallTapAction) {
+                                                MiniCallTapAction.OPEN_DIALER -> {
+                                                    tapExpanded = false
+                                                    onActivate()
+                                                }
+                                                MiniCallTapAction.EXPAND_ISLAND -> {
+                                                    if (forcedExpanded == null) tapExpanded = true
+                                                }
+                                            }
+                                            return@detectTapGestures
+                                        }
 
                                         // The phone tile is normal-only, so a tap never toggles it open;
                                         // instead it opens the dialer's in-call screen (its content intent).
