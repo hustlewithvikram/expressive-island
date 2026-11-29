@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Generate user-facing release notes from commits after the latest stable tag."""
+"""Generate user-facing release notes and structured in-app changelog entries."""
 
 import argparse
+import json
 import pathlib
 import re
 import subprocess
@@ -12,25 +13,27 @@ def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True)
 
 
+def parse_version(value: str) -> tuple[int, int, int]:
+    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", value)
+    if not match:
+        raise SystemExit(f"Expected a stable semantic version (X.Y.Z), got: {value}")
+    return tuple(int(part) for part in match.groups())
+
+
 def latest_stable_tag(target_version: str | None = None) -> str:
     tags = git("tag", "--list", "--sort=-version:refname").splitlines()
     stable_tags: list[tuple[tuple[int, int, int], str]] = []
     for item in tags:
         match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", item)
         if match:
-            stable_tags.append(((int(match.group(1)), int(match.group(2)), int(match.group(3))), item))
+            stable_tags.append((tuple(int(part) for part in match.groups()), item))
 
     if target_version:
-        target_match = re.match(r"v?(\d+)\.(\d+)\.(\d+)", target_version)
-        if not target_match:
-            raise SystemExit(f"Cannot determine the stable baseline for version: {target_version}")
-        target = tuple(int(part) for part in target_match.groups())
+        target = parse_version(target_version)
         stable_tags = [(number, name) for number, name in stable_tags if number < target]
 
     if not stable_tags:
-        raise SystemExit(
-            "No previous stable semantic-version tag found; refusing to generate an unbounded changelog."
-        )
+        raise SystemExit("No previous stable semantic-version tag found; refusing to generate an unbounded changelog.")
     return max(stable_tags, key=lambda item: item[0])[1]
 
 
@@ -41,7 +44,6 @@ def collect_commits(base_tag: str) -> list[dict[str, object]]:
     )
     commits: list[dict[str, object]] = []
     current: dict[str, object] | None = None
-
     for line in raw.splitlines():
         if not line.strip():
             continue
@@ -52,7 +54,6 @@ def collect_commits(base_tag: str) -> list[dict[str, object]]:
             current = {"sha": sha, "subject": subject.strip(), "files": []}
         elif current:
             current["files"].append(line.strip())
-
     if current:
         commits.append(current)
     return commits
@@ -78,15 +79,14 @@ IGNORED_SUBJECT = re.compile(
     r"chore(?:\([^)]*\))?:|ci(?:\([^)]*\))?:|"
     r"build(?:\([^)]*\))?:|gradle\b|lint\b|"
     r"format(?:ting)?\b|whitespace\b|typo\b|"
-    r"syntax\b|compil(?:e|ation)\b|"
-    r"merge\b|revert\b|"
+    r"syntax\b|compil(?:e|ation)\b|merge\b|revert\b|"
     r"(?:update|edit|fix)\s+(?:the\s+)?(?:readme|gitignore|gitattributes)\b|"
     r"(?:fix|resolve)\s+(?:the\s+)?(?:build|compilation|lint)\b)",
     re.IGNORECASE,
 )
 
 
-def generate(version: str | None = None) -> str:
+def collect_changelog(version: str | None = None) -> tuple[str, dict[str, list[str]]]:
     base_tag = latest_stable_tag(version)
     groups: dict[str, list[str]] = {
         "Features Added": [],
@@ -99,10 +99,8 @@ def generate(version: str | None = None) -> str:
         subject = re.sub(r"\s+", " ", str(commit["subject"])).strip()
         normalized = subject.casefold()
         files = commit["files"]
-
         if not subject or not files or normalized in seen:
             continue
-        # Exclude a commit only when all its changed files are non-functional.
         if all(IGNORED_PATH.search(path) or IGNORED_DIRECTORY.search(path) for path in files):
             continue
         if IGNORED_SUBJECT.search(subject):
@@ -110,8 +108,7 @@ def generate(version: str | None = None) -> str:
         if re.match(
             r"^(wire|refactor build|update build|configure ci|"
             r"add missing import|update comments?|rename variable)\b",
-            subject,
-            re.IGNORECASE,
+            subject, re.IGNORECASE,
         ):
             continue
 
@@ -139,37 +136,62 @@ def generate(version: str | None = None) -> str:
         display = display[:1].upper() + display[1:] if display else subject
         groups[category].append(display)
 
+    return base_tag, groups
+
+
+def render_markdown(version: str | None, base_tag: str, groups: dict[str, list[str]]) -> str:
     lines: list[str] = []
     if version:
         lines.extend([f"## Expressive Island {version}", ""])
     lines.extend([f"### Changes since {base_tag}", ""])
-
+    headings = ["Features Added", "Features Improved", "Bugs Fixed"]
     has_entries = False
-    for heading, items in groups.items():
-        if not items:
-            continue
-        has_entries = True
-        lines.extend([f"#### {heading}", ""])
-        lines.extend(f"- {item}" for item in items)
-        lines.append("")
-
+    for heading in headings:
+        items = groups[heading]
+        if items:
+            has_entries = True
+            lines.extend([f"#### {heading}", ""])
+            lines.extend(f"- {item}" for item in items)
+            lines.append("")
     if not has_entries:
         lines.extend(["No user-facing code or app-behaviour changes were detected since the latest stable release.", ""])
-
     return "\n".join(lines).rstrip() + "\n"
+
+
+def build_entry(version: str, base_tag: str, groups: dict[str, list[str]]) -> dict[str, object]:
+    return {
+        "version": version.removeprefix("v"),
+        "description": f"Expressive Island — new features, improvements, and fixes since {base_tag}",
+        "features": groups["Features Added"],
+        "bugfixes": groups["Bugs Fixed"],
+        "improvements": groups["Features Improved"],
+    }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", help="Release version to show in the heading")
-    parser.add_argument("--output", help="Write notes to this file instead of stdout")
+    parser.add_argument("--version", help="Stable release version (X.Y.Z)")
+    parser.add_argument("--output", help="Write Markdown notes to this file instead of stdout")
+    parser.add_argument("--json-output", help="Write the structured in-app changelog entry to this file")
     args = parser.parse_args()
-    notes = generate(args.version)
+
+    if args.version:
+        parse_version(args.version)
+    base_tag, groups = collect_changelog(args.version)
+    notes = render_markdown(args.version, base_tag, groups)
 
     if args.output:
         pathlib.Path(args.output).write_text(notes, encoding="utf-8")
-    else:
+    elif not args.json_output:
         sys.stdout.write(notes)
+
+    if args.json_output:
+        if not args.version:
+            raise SystemExit("--json-output requires --version")
+        entry = build_entry(args.version, base_tag, groups)
+        pathlib.Path(args.json_output).write_text(
+            json.dumps(entry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
 
 
 if __name__ == "__main__":
