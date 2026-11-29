@@ -67,7 +67,7 @@ jobs:
           import subprocess
           tag_versions = []
           for tag in subprocess.check_output(["git", "tag", "--list"], text=True).splitlines():
-              match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)", tag)
+              match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", tag)
               if match:
                   tag_versions.append(tuple(map(int, match.groups())))
           if tag_versions and version <= max(tag_versions):
