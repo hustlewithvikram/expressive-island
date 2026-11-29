@@ -270,7 +270,7 @@ fun CallNormalContent(
     val incoming = if (event.id == -1L) {
         !call.previewOutgoing && !call.previewOngoing
     } else {
-        onCall?.ongoing == false
+        onCall?.ongoing == false && onCall.outgoing != true
     }
 
     if (incoming && call.incomingExpandedLayout && call.showActions && event.actions.isNotEmpty()) {
@@ -366,6 +366,17 @@ fun CallExpandedContent(
             }
             Column(modifier = Modifier.weight(1f)) {
                 TileTitle(title = event.label)
+                onCall?.callerNumber
+                    ?.takeIf { it.isNotBlank() && it != event.label }
+                    ?.let { number ->
+                        Text(
+                            text = number,
+                            color = LocalContentColor.current.copy(alpha = 0.72f),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 if (call.showDuration) CallStatus(onCall = onCall)
             }
         }
