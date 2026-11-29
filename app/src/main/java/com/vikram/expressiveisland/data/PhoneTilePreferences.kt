@@ -21,6 +21,12 @@ enum class CallState(val key: Preferences.Key<Boolean>) {
     ONGOING(booleanPreferencesKey("ongoing_enabled")),
 }
 
+/** What a tap on a compact call pill should do. */
+enum class MiniCallTapAction {
+    EXPAND_ISLAND,
+    OPEN_DIALER,
+}
+
 data class PhoneTileSettings(
     /** Show the caller's contact photo on the collapsed pill and expanded card. */
     val showPhoto: Boolean = DEFAULT_SHOW_PHOTO,
@@ -35,8 +41,16 @@ data class PhoneTileSettings(
      * Hang up buttons — instead of the compact single row. Connected calls always use the single row.
      */
     val expandedIncomingLayout: Boolean = DEFAULT_EXPANDED_INCOMING,
-    /** Shrink connected calls into a compact mini-call pill; tapping it still opens call controls. */
-    val miniCall: Boolean = DEFAULT_MINI_CALL,
+    /** Independent mini-pill preferences for each phase of the call lifecycle. */
+    val incomingMiniCall: Boolean = DEFAULT_MINI_CALL,
+    val outgoingMiniCall: Boolean = DEFAULT_MINI_CALL,
+    val ongoingMiniCall: Boolean = DEFAULT_MINI_CALL,
+    val incomingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
+    val outgoingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
+    val ongoingMiniTapAction: MiniCallTapAction = DEFAULT_MINI_TAP_ACTION,
+    /** Legacy aggregate retained for older callers and backup compatibility. */
+    val miniCall: Boolean
+        get() = incomingMiniCall || outgoingMiniCall || ongoingMiniCall,
     val incomingEnabled: Boolean = DEFAULT_INCOMING_ENABLED,
     val outgoingEnabled: Boolean = DEFAULT_OUTGOING_ENABLED,
     val ongoingEnabled: Boolean = DEFAULT_ONGOING_ENABLED,
@@ -69,6 +83,7 @@ data class PhoneTileSettings(
         const val DEFAULT_SHOW_BUTTON_LABELS = true
         const val DEFAULT_EXPANDED_INCOMING = true
         const val DEFAULT_MINI_CALL = false
+        val DEFAULT_MINI_TAP_ACTION = MiniCallTapAction.EXPAND_ISLAND
         const val DEFAULT_INCOMING_ENABLED = true
         const val DEFAULT_OUTGOING_ENABLED = true
         const val DEFAULT_ONGOING_ENABLED = true
@@ -97,7 +112,21 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             showActions = prefs[SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
             showButtonLabels = prefs[SHOW_BUTTON_LABELS] ?: PhoneTileSettings.DEFAULT_SHOW_BUTTON_LABELS,
             expandedIncomingLayout = prefs[EXPANDED_INCOMING] ?: PhoneTileSettings.DEFAULT_EXPANDED_INCOMING,
-            miniCall = prefs[MINI_CALL] ?: PhoneTileSettings.DEFAULT_MINI_CALL,
+            incomingMiniCall = prefs[INCOMING_MINI_CALL]
+                ?: prefs[MINI_CALL] ?: PhoneTileSettings.DEFAULT_MINI_CALL,
+            outgoingMiniCall = prefs[OUTGOING_MINI_CALL]
+                ?: prefs[MINI_CALL] ?: PhoneTileSettings.DEFAULT_MINI_CALL,
+            ongoingMiniCall = prefs[ONGOING_MINI_CALL]
+                ?: prefs[MINI_CALL] ?: PhoneTileSettings.DEFAULT_MINI_CALL,
+            incomingMiniTapAction = prefs[INCOMING_MINI_TAP_ACTION]?.let {
+                runCatching { MiniCallTapAction.valueOf(it) }.getOrNull()
+            } ?: PhoneTileSettings.DEFAULT_MINI_TAP_ACTION,
+            outgoingMiniTapAction = prefs[OUTGOING_MINI_TAP_ACTION]?.let {
+                runCatching { MiniCallTapAction.valueOf(it) }.getOrNull()
+            } ?: PhoneTileSettings.DEFAULT_MINI_TAP_ACTION,
+            ongoingMiniTapAction = prefs[ONGOING_MINI_TAP_ACTION]?.let {
+                runCatching { MiniCallTapAction.valueOf(it) }.getOrNull()
+            } ?: PhoneTileSettings.DEFAULT_MINI_TAP_ACTION,
             incomingEnabled = prefs[INCOMING_ENABLED] ?: PhoneTileSettings.DEFAULT_INCOMING_ENABLED,
             outgoingEnabled = prefs[OUTGOING_ENABLED] ?: PhoneTileSettings.DEFAULT_OUTGOING_ENABLED,
             ongoingEnabled = prefs[ONGOING_ENABLED] ?: PhoneTileSettings.DEFAULT_ONGOING_ENABLED,
@@ -129,6 +158,12 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             put("showButtonLabels", s.showButtonLabels)
             put("expandedIncomingLayout", s.expandedIncomingLayout)
             put("miniCall", s.miniCall)
+            put("incomingMiniCall", s.incomingMiniCall)
+            put("outgoingMiniCall", s.outgoingMiniCall)
+            put("ongoingMiniCall", s.ongoingMiniCall)
+            put("incomingMiniTapAction", s.incomingMiniTapAction.name)
+            put("outgoingMiniTapAction", s.outgoingMiniTapAction.name)
+            put("ongoingMiniTapAction", s.ongoingMiniTapAction.name)
             put("incomingEnabled", s.incomingEnabled)
             put("outgoingEnabled", s.outgoingEnabled)
             put("ongoingEnabled", s.ongoingEnabled)
@@ -153,7 +188,27 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             if (obj.has("showActions")) it[SHOW_ACTIONS] = obj.getBoolean("showActions")
             if (obj.has("showButtonLabels")) it[SHOW_BUTTON_LABELS] = obj.getBoolean("showButtonLabels")
             if (obj.has("expandedIncomingLayout")) it[EXPANDED_INCOMING] = obj.getBoolean("expandedIncomingLayout")
+            // Older backups had one shared miniCall flag. Preserve it for all states unless
+            // the backup already contains the newer per-state values.
             if (obj.has("miniCall")) it[MINI_CALL] = obj.getBoolean("miniCall")
+            if (obj.has("incomingMiniCall")) it[INCOMING_MINI_CALL] = obj.getBoolean("incomingMiniCall")
+            else if (obj.has("miniCall")) it[INCOMING_MINI_CALL] = obj.getBoolean("miniCall")
+            if (obj.has("outgoingMiniCall")) it[OUTGOING_MINI_CALL] = obj.getBoolean("outgoingMiniCall")
+            else if (obj.has("miniCall")) it[OUTGOING_MINI_CALL] = obj.getBoolean("miniCall")
+            if (obj.has("ongoingMiniCall")) it[ONGOING_MINI_CALL] = obj.getBoolean("ongoingMiniCall")
+            else if (obj.has("miniCall")) it[ONGOING_MINI_CALL] = obj.getBoolean("miniCall")
+            if (obj.has("incomingMiniTapAction")) {
+                runCatching { MiniCallTapAction.valueOf(obj.getString("incomingMiniTapAction")) }
+                    .getOrNull()?.let { value -> it[INCOMING_MINI_TAP_ACTION] = value.name }
+            }
+            if (obj.has("outgoingMiniTapAction")) {
+                runCatching { MiniCallTapAction.valueOf(obj.getString("outgoingMiniTapAction")) }
+                    .getOrNull()?.let { value -> it[OUTGOING_MINI_TAP_ACTION] = value.name }
+            }
+            if (obj.has("ongoingMiniTapAction")) {
+                runCatching { MiniCallTapAction.valueOf(obj.getString("ongoingMiniTapAction")) }
+                    .getOrNull()?.let { value -> it[ONGOING_MINI_TAP_ACTION] = value.name }
+            }
             if (obj.has("incomingEnabled")) it[INCOMING_ENABLED] = obj.getBoolean("incomingEnabled")
             if (obj.has("outgoingEnabled")) it[OUTGOING_ENABLED] = obj.getBoolean("outgoingEnabled")
             if (obj.has("ongoingEnabled")) it[ONGOING_ENABLED] = obj.getBoolean("ongoingEnabled")
@@ -203,9 +258,30 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
         it[SHOW_BUTTON_LABELS] = enabled
     }
 
+    /** Compatibility setter: applies one value to all three call phases. */
     suspend fun setMiniCall(enabled: Boolean) = context.phoneTileDataStore.edit {
         it[MINI_CALL] = enabled
+        it[INCOMING_MINI_CALL] = enabled
+        it[OUTGOING_MINI_CALL] = enabled
+        it[ONGOING_MINI_CALL] = enabled
     }
+
+    suspend fun setMiniCall(state: CallState, enabled: Boolean) = context.phoneTileDataStore.edit {
+        it[when (state) {
+            CallState.INCOMING -> INCOMING_MINI_CALL
+            CallState.OUTGOING -> OUTGOING_MINI_CALL
+            CallState.ONGOING -> ONGOING_MINI_CALL
+        }] = enabled
+    }
+
+    suspend fun setMiniCallTapAction(state: CallState, action: MiniCallTapAction) =
+        context.phoneTileDataStore.edit {
+            it[when (state) {
+                CallState.INCOMING -> INCOMING_MINI_TAP_ACTION
+                CallState.OUTGOING -> OUTGOING_MINI_TAP_ACTION
+                CallState.ONGOING -> ONGOING_MINI_TAP_ACTION
+            }] = action.name
+        }
 
     suspend fun setCallStateEnabled(state: CallState, enabled: Boolean) = context.phoneTileDataStore.edit {
         it[state.key] = enabled
@@ -261,6 +337,12 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
         val SHOW_BUTTON_LABELS = booleanPreferencesKey("show_button_labels")
         val EXPANDED_INCOMING = booleanPreferencesKey("expanded_incoming_layout")
         val MINI_CALL = booleanPreferencesKey("mini_call")
+        val INCOMING_MINI_CALL = booleanPreferencesKey("incoming_mini_call")
+        val OUTGOING_MINI_CALL = booleanPreferencesKey("outgoing_mini_call")
+        val ONGOING_MINI_CALL = booleanPreferencesKey("ongoing_mini_call")
+        val INCOMING_MINI_TAP_ACTION = stringPreferencesKey("incoming_mini_tap_action")
+        val OUTGOING_MINI_TAP_ACTION = stringPreferencesKey("outgoing_mini_tap_action")
+        val ONGOING_MINI_TAP_ACTION = stringPreferencesKey("ongoing_mini_tap_action")
         val INCOMING_ENABLED = booleanPreferencesKey("incoming_enabled")
         val OUTGOING_ENABLED = booleanPreferencesKey("outgoing_enabled")
         val ONGOING_ENABLED = booleanPreferencesKey("ongoing_enabled")
