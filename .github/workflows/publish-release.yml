@@ -33,6 +33,7 @@ jobs:
         shell: bash
         env:
           TAG_NAME: ${{ inputs.tag_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ ! "$TAG_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -40,12 +41,25 @@ jobs:
             exit 1
           fi
           VERSION="${TAG_NAME#v}"
-          python3 - "$VERSION" app/src/main/assets/changelog.json <<'PY'
+          BASE_TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
+            --json tagName,isDraft,isPrerelease,publishedAt \
+            --jq '[.[] | select(.isDraft == false and .isPrerelease == false)] | sort_by(.publishedAt) | last | .tagName')"
+          if [[ -z "$BASE_TAG" || "$BASE_TAG" == "null" ]]; then
+            echo "::error::Could not find the latest successfully published stable GitHub Release."
+            exit 1
+          fi
+          python3 - "$VERSION" "$BASE_TAG" app/src/main/assets/changelog.json <<'PY'
           import json, re, sys
           from pathlib import Path
 
           version = tuple(map(int, sys.argv[1].split(".")))
-          path = Path(sys.argv[2])
+          base_match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)", sys.argv[2])
+          if not base_match:
+              raise SystemExit(f"Latest published release tag is not a stable semantic version: {sys.argv[2]}")
+          base_version = tuple(map(int, base_match.groups()))
+          if version <= base_version:
+              raise SystemExit("The requested release version must be greater than the latest published stable release.")
+          path = Path(sys.argv[3])
           try:
               entries = json.loads(path.read_text(encoding="utf-8"))
           except Exception as exc:
@@ -111,17 +125,20 @@ jobs:
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Validated new release version: $VERSION"
+          echo "base_tag=$BASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "Validated new release version: $VERSION (baseline: $BASE_TAG)"
 
       - name: Generate release notes and update in-app changelog
         id: prepare
         shell: bash
         env:
           VERSION: ${{ steps.validate.outputs.version }}
+          BASE_TAG: ${{ steps.validate.outputs.base_tag }}
         run: |
           set -euo pipefail
           python3 .github/scripts/generate-changelog.py \
             --version "$VERSION" \
+            --base-tag "$BASE_TAG" \
             --output release-notes.md \
             --json-output changelog-entry.json
 
