@@ -72,6 +72,30 @@ jobs:
                   tag_versions.append(tuple(map(int, match.groups())))
           if tag_versions and version <= max(tag_versions):
               raise SystemExit("The release version must be greater than every existing stable Git tag.")
+
+          # The APK/AAB must carry the same version as the GitHub release.
+          gradle_path = Path("app/build.gradle.kts")
+          gradle_text = gradle_path.read_text(encoding="utf-8")
+          name_match = re.search(r'versionName\\s*=\\s*"([^"]+)"', gradle_text)
+          code_match = re.search(r'versionCode\\s*=\\s*(\\d+)', gradle_text)
+          if not name_match or name_match.group(1) != sys.argv[1]:
+              actual = name_match.group(1) if name_match else "not found"
+              raise SystemExit(f"app/build.gradle.kts versionName is {actual}; update it to {sys.argv[1]} before publishing.")
+          if not code_match:
+              raise SystemExit("Could not read versionCode from app/build.gradle.kts.")
+          current_code = int(code_match.group(1))
+
+          previous = [(v, tag) for tag in subprocess.check_output(["git", "tag", "--list"], text=True).splitlines()
+                      if (m := re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)", tag))
+                      and (v := tuple(map(int, m.groups()))) < version]
+          if previous:
+              previous_tag = max(previous)[1]
+              previous_gradle = subprocess.check_output(
+                  ["git", "show", f"{previous_tag}:app/build.gradle.kts"], text=True
+              )
+              previous_code_match = re.search(r'versionCode\\s*=\\s*(\\d+)', previous_gradle)
+              if previous_code_match and current_code <= int(previous_code_match.group(1)):
+                  raise SystemExit("versionCode must be greater than the versionCode in the previous stable release.")
           PY
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
             echo "::error::Git tag $TAG_NAME already exists. Refusing to overwrite a published release."
