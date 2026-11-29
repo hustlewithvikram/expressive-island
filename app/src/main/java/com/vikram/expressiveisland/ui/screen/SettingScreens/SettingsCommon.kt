@@ -96,12 +96,13 @@ internal fun IslandLivePreviewEffect(
     detail: String,
     expanded: Boolean = false,
     systemEventType: com.vikram.expressiveisland.core.SystemEventType? = null,
+    enabled: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewOwner = remember { Any() }
 
-    DisposableEffect(lifecycleOwner, previewOwner, category, label, detail, expanded, systemEventType) {
+    DisposableEffect(lifecycleOwner, previewOwner, category, label, detail, expanded, systemEventType, enabled) {
         fun refresh() {
             IslandPreviewBus.setCategory(category)
             IslandPreviewBus.setContent(label, detail)
@@ -109,7 +110,7 @@ internal fun IslandLivePreviewEffect(
             IslandPreviewBus.setExpandedPreview(expanded)
             IslandPreviewBus.activate(
                 owner = previewOwner,
-                enabled = Permissions.isAccessibilityGranted(context),
+                enabled = enabled && Permissions.isAccessibilityGranted(context),
             )
         }
         val observer = LifecycleEventObserver { _, event ->
