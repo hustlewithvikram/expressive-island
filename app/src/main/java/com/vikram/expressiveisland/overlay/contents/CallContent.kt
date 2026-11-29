@@ -3,6 +3,14 @@ package com.vikram.expressiveisland.overlay.contents
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.rounded.AddCall
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Image
@@ -301,7 +309,7 @@ fun CallExpandedContent(
     event: IslandEvent,
     onCall: OnCall?,
     onAction: (IslandAction) -> Unit,
-    onOpen: () -> Unit,
+    onAddCall: () -> Unit,
 ) {
     val context = LocalContext.current
     val call = event.call ?: return
@@ -347,12 +355,12 @@ fun CallExpandedContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    start = 18.dp,
-                    end = 18.dp,
+                    start = 20.dp,
+                    end = 20.dp,
                     top = CALL_EXPANDED_TOP_PAD_DP.dp,
-                    bottom = 16.dp,
+                    bottom = 20.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(CALL_EXPANDED_ROW_GAP_DP.dp),
         ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -360,9 +368,9 @@ fun CallExpandedContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (photo != null) {
-                ContactPhoto(bitmap = photo, size = 52.dp)
+                ContactPhoto(bitmap = photo, size = 56.dp)
             } else {
-                IconBadge(event = event, badgeSize = 52.dp, iconSize = 24.dp)
+                IconBadge(event = event, badgeSize = 56.dp, iconSize = 26.dp)
             }
             Column(modifier = Modifier.weight(1f)) {
                 TileTitle(title = event.label)
@@ -387,12 +395,12 @@ fun CallExpandedContent(
         ) {
             if (onCall?.outgoing == true) {
                 CallControlButton(
-                    icon = Icons.Rounded.OpenInNew,
-                    label = "Open phone",
+                    icon = Icons.Rounded.AddCall,
+                    label = "Add call",
                     active = false,
                     activeColor = activeFill,
                     modifier = Modifier.weight(1f),
-                    onClick = onOpen,
+                    onClick = onAddCall,
                 )
             } else {
                 CallControlButton(
@@ -437,12 +445,12 @@ fun CallExpandedContent(
                     )
                 }
                 CallControlButton(
-                    icon = Icons.Rounded.OpenInNew,
-                    label = "Open",
+                    icon = Icons.Rounded.AddCall,
+                    label = "Add call",
                     active = false,
                     activeColor = activeFill,
                     modifier = Modifier.weight(1f),
-                    onClick = onOpen,
+                    onClick = onAddCall,
                 )
             }
         }
@@ -454,7 +462,7 @@ fun CallExpandedContent(
                 color = fill,
                 contentColor = if (fill.luminance() > 0.5f) Color.Black else Color.White,
                 shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(CALL_EXPANDED_HANGUP_DP.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Row(
@@ -648,26 +656,40 @@ private fun CallControlButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val fill = if (active) activeColor else MaterialTheme.colorScheme.surfaceVariant
+    val fill = if (active) activeColor else Color(0xFFE2E8FF)
     val ink = if (active) {
-        if (fill.luminance() > 0.5f) Color.Black else Color.White
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+        if (fill.luminance() > 0.5f) Color(0xFF1D2942) else Color.White
+    } else Color(0xFF293653)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
+        label = "call-control-press-scale",
+    )
+    val animatedFill by animateColorAsState(
+        targetValue = fill,
+        animationSpec = tween(durationMillis = 180),
+        label = "call-control-fill",
+    )
     Surface(
         onClick = onClick,
-        color = fill,
+        interactionSource = interactionSource,
+        color = animatedFill,
         contentColor = ink,
-        shape = RoundedCornerShape(18.dp),
-        modifier = modifier.height(64.dp),
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.height(CALL_EXPANDED_TOGGLE_DP.dp).graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp))
-            Text(label, fontSize = 10.sp, maxLines = 1)
+            Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -720,9 +742,9 @@ internal fun callExpandedExtraDp(showHangUp: Boolean): Int =
     CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_TOGGLE_DP +
         if (showHangUp) CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_HANGUP_DP else 0
 
-private const val CALL_EXPANDED_ROW_GAP_DP = 12
-private const val CALL_EXPANDED_TOGGLE_DP = 64
-private const val CALL_EXPANDED_HANGUP_DP = 52
+private const val CALL_EXPANDED_ROW_GAP_DP = 14
+private const val CALL_EXPANDED_TOGGLE_DP = 68
+private const val CALL_EXPANDED_HANGUP_DP = 56
 
 
 
