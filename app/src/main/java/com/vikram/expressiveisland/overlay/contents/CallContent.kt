@@ -3,14 +3,14 @@ package com.vikram.expressiveisland.overlay.contents
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material.icons.rounded.AddCall
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Image
@@ -395,7 +395,7 @@ fun CallExpandedContent(
         ) {
             if (onCall?.outgoing == true) {
                 CallControlButton(
-                    icon = Icons.Rounded.AddCall,
+                    icon = Icons.Rounded.PersonAdd,
                     label = "Add call",
                     active = false,
                     activeColor = activeFill,
