@@ -348,7 +348,9 @@ internal fun DynamicIsland(
         emptyPill && !mediaActive -> centerExpanded
         isNormalOnly -> false
         shownEvent?.id == -1L && previewCallConnected -> tapExpanded
-        isCall && miniCallEnabled && tapExpanded -> true
+        // Call mini mode owns its expanded state. Do not fall back to forcedExpanded when
+        // tapExpanded becomes false, otherwise a pinned preview immediately re-expands.
+        isCall && miniCallEnabled -> tapExpanded
         else -> forcedExpanded ?: tapExpanded
     }
 
@@ -434,7 +436,7 @@ internal fun DynamicIsland(
     }
 
     LaunchedEffect(collapseRequest) {
-        if (collapseRequest > 0 && forcedExpanded == null && !replying) {
+        if (collapseRequest > 0 && (forcedExpanded == null || interactiveMiniCallPreview) && !replying) {
             tapExpanded = false
         }
     }
