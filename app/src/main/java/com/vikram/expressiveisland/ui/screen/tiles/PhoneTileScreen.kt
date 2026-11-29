@@ -201,6 +201,13 @@ internal fun PhoneTileScreen(
                 )
                 SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
+                    title = "Collapse on outside touch",
+                    description = "Tap anywhere outside the expanded call island to return it to the mini pill.",
+                    checked = settings.collapseOnOutsideTouch,
+                    onCheckedChange = viewModel::setPhoneCollapseOnOutsideTouch,
+                )
+                SettingsToggleCard(
+                    shape = RoundedCornerShape(24.dp),
                     title = stringResource(R.string.phone_button_labels_title),
                     description = "Show Answer and Hang up text beside their icons.",
                     checked = settings.showButtonLabels,
@@ -271,6 +278,13 @@ internal fun PhoneTileScreen(
                     action = settings.outgoingMiniTapAction,
                     onAction = { viewModel.setPhoneMiniCallTapAction(CallState.OUTGOING, it) },
                 )
+                SettingsToggleCard(
+                    shape = RoundedCornerShape(24.dp),
+                    title = "Collapse on outside touch",
+                    description = "Tap anywhere outside the expanded call island to return it to the mini pill.",
+                    checked = settings.collapseOnOutsideTouch,
+                    onCheckedChange = viewModel::setPhoneCollapseOnOutsideTouch,
+                )
                 SectionLabel("Outgoing action colour")
                 ColorPickerCard(
                     label = stringResource(R.string.phone_other_color_label),
@@ -339,6 +353,13 @@ internal fun PhoneTileScreen(
                 if (settings.ongoingMiniCall) MiniCallTapActionSetting(
                     action = settings.ongoingMiniTapAction,
                     onAction = { viewModel.setPhoneMiniCallTapAction(CallState.ONGOING, it) },
+                )
+                SettingsToggleCard(
+                    shape = RoundedCornerShape(24.dp),
+                    title = "Collapse on outside touch",
+                    description = "Tap anywhere outside the expanded call island to return it to the mini pill.",
+                    checked = settings.collapseOnOutsideTouch,
+                    onCheckedChange = viewModel::setPhoneCollapseOnOutsideTouch,
                 )
 
                 if (!settings.ongoingMiniCall) SettingsToggleCard(
