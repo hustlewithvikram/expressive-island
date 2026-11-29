@@ -494,9 +494,9 @@ fun MiniCallContent(
                 IconBadge(event = event, badgeSize = avatarSize, iconSize = 18.dp)
             }
         }
-        // Keep all visible content on its own side of the camera cutout. The width
-        // calculation reserves the notch zone; this spacer distributes the remaining room.
-        if (showDuration && !call.showPhoto) {
+        // Keep the portrait on the left and duration on the right. The pill width
+        // calculation reserves the notch zone between them, even if one side is hidden.
+        if (call.showPhoto || showDuration) {
             Spacer(modifier = Modifier.weight(1f))
         }
         if (showDuration) {
