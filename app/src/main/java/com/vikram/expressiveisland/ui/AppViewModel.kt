@@ -64,6 +64,7 @@ import com.vikram.expressiveisland.data.PermissionDotPosition
 import com.vikram.expressiveisland.data.PermissionDotPreferences
 import com.vikram.expressiveisland.data.PhoneTilePreferences
 import com.vikram.expressiveisland.data.CallState
+import com.vikram.expressiveisland.data.MiniCallTapAction
 import com.vikram.expressiveisland.data.PhoneTileSettings
 import com.vikram.expressiveisland.data.RecentColorPreferences
 import com.vikram.expressiveisland.data.StatusBarPreferences
@@ -511,6 +512,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPhoneMiniCall(enabled: Boolean) = viewModelScope.launch {
         phoneTilePreferences.setMiniCall(enabled)
+    }
+
+    fun setPhoneMiniCall(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        phoneTilePreferences.setMiniCall(state, enabled)
+    }
+
+    fun setPhoneMiniCallTapAction(state: CallState, action: MiniCallTapAction) = viewModelScope.launch {
+        phoneTilePreferences.setMiniCallTapAction(state, action)
     }
 
     fun setPhoneExpandedPhotoBackground(enabled: Boolean) = viewModelScope.launch {
