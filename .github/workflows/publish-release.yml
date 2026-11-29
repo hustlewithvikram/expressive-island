@@ -53,12 +53,21 @@ jobs:
           if not isinstance(entries, list):
               raise SystemExit("changelog.json must contain a JSON array.")
           versions = []
+          seen_versions = set()
           for entry in entries:
               if not isinstance(entry, dict) or not isinstance(entry.get("version"), str):
                   raise SystemExit("Every changelog entry must be an object with a version string.")
               raw = entry["version"]
               if not re.fullmatch(r"\d+\.\d+\.\d+", raw):
                   raise SystemExit(f"Invalid existing changelog version: {raw}")
+              if raw in seen_versions:
+                  raise SystemExit(f"Duplicate version {raw} already exists in changelog.json.")
+              seen_versions.add(raw)
+              if not isinstance(entry.get("description"), str) or any(
+                  not isinstance(entry.get(key), list)
+                  for key in ("features", "bugfixes", "improvements")
+              ):
+                  raise SystemExit(f"Changelog entry {raw} has an invalid schema.")
               versions.append((tuple(map(int, raw.split("."))), raw))
           if any(raw == sys.argv[1] for _, raw in versions):
               raise SystemExit(f"Version {sys.argv[1]} already exists in changelog.json.")
@@ -223,7 +232,12 @@ jobs:
           done
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
           "$APKSIGNER" verify --verbose "$APK"
-          jarsigner -verify "$AAB"
+          jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-verification.txt" 2>&1
+          if ! grep -qi "jar verified" "$RUNNER_TEMP/aab-verification.txt"; then
+            cat "$RUNNER_TEMP/aab-verification.txt"
+            echo "::error::AAB signature verification did not report a verified archive."
+            exit 1
+          fi
 
       - name: Create GitHub Release
         id: release
