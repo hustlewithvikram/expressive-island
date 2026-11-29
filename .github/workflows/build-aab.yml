@@ -69,7 +69,12 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/aab-artifact"
           cp "${AAB_FILES[0]}" "$RUNNER_TEMP/aab-artifact/expressive-island.aab"
-          jarsigner -verify "$RUNNER_TEMP/aab-artifact/expressive-island.aab"
+          jarsigner -verify -verbose -certs "$RUNNER_TEMP/aab-artifact/expressive-island.aab" > "$RUNNER_TEMP/aab-verification.txt" 2>&1
+          if ! grep -qi "jar verified" "$RUNNER_TEMP/aab-verification.txt"; then
+            cat "$RUNNER_TEMP/aab-verification.txt"
+            echo "::error::AAB signature verification did not report a verified archive."
+            exit 1
+          fi
 
       - name: Upload signed AAB artifact
         uses: actions/upload-artifact@v4
