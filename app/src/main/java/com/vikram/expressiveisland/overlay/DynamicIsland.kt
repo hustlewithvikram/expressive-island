@@ -376,12 +376,12 @@ internal fun DynamicIsland(
         } else null
         cutoutWidthPx?.let { (it / densityContext.density).roundToInt() }?.takeIf { it > 0 } ?: 16
     }
-    // Reserve the measured notch width plus balanced breathing room on both sides.
-    val miniCallNotchGapDp = notchWidthDp + 12
+    // Keep one full notch-width clearance on each side of the camera cutout.
+    val miniCallNotchGapDp = notchWidthDp * 2
     val miniCallOptions = shownEvent?.call
     val miniCallActions = shownEvent?.actions.orEmpty()
     val miniPhotoWidthDp = if (callTiny && miniCallOptions?.showPhoto == true) {
-        (collapsed.heightDp - 8).coerceAtLeast(24)
+        (collapsed.heightDp - 16).coerceAtLeast(24)
     } else 0
     val miniActionCount = when {
         callTiny && callIncoming && miniCallOptions?.showActions == true ->
@@ -392,7 +392,7 @@ internal fun DynamicIsland(
         else -> 0
     }
     val miniActionsWidthDp = if (miniActionCount > 0) {
-        miniActionCount * 36 + (miniActionCount - 1) * 8
+        miniActionCount * 30 + (miniActionCount - 1) * 6
     } else 0
     val miniDurationWidthDp = if (
         callTiny && !callIncoming && displayedCall?.outgoing != true &&
@@ -403,12 +403,12 @@ internal fun DynamicIsland(
             textSize = textPx
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
         }.measureText(miniDurationLabel)
-        (measuredPx / densityContext.density).roundToInt() + 4
+        (measuredPx / densityContext.density).roundToInt() + 8
     } else 0
-    val miniCallSideWidthDp = maxOf(miniPhotoWidthDp, miniActionsWidthDp, miniDurationWidthDp)
+    val miniTrailingWidthDp = maxOf(miniActionsWidthDp, miniDurationWidthDp)
     val miniCallWidthPercent = if (callTiny) {
-        val contentWidthDp = if (miniCallSideWidthDp > 0) {
-            16 + miniCallSideWidthDp * 2 + miniCallNotchGapDp
+        val contentWidthDp = if (miniPhotoWidthDp > 0 || miniTrailingWidthDp > 0) {
+            16 + miniPhotoWidthDp + miniCallNotchGapDp + miniTrailingWidthDp
         } else 30
         ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
     } else collapsed.widthPercent
@@ -1146,7 +1146,8 @@ internal fun DynamicIsland(
                                             onCall = displayedCall,
                                             heightDp = dims.heightDp,
                                             notchGapDp = miniCallNotchGapDp,
-                                            sideWidthDp = miniCallSideWidthDp,
+                                            photoWidthDp = miniPhotoWidthDp,
+                                            trailingWidthDp = miniTrailingWidthDp,
                                             incoming = callIncoming,
                                             onAction = dispatchCallAction,
                                         )
