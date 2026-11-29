@@ -169,7 +169,14 @@ internal fun PhoneTileScreen(
                     onCheckedChange = viewModel::setPhoneExpandedIncomingLayout,
                 )
                 SettingsToggleCard(
-                    shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
+                    shape = RoundedCornerShape(4.dp),
+                    title = "Mini call",
+                    description = "Keep an incoming call in a compact pill with Answer and Decline actions.",
+                    checked = settings.miniCall,
+                    onCheckedChange = viewModel::setPhoneMiniCall,
+                )
+                SettingsToggleCard(
+                    shape = RoundedCornerShape(24.dp),
                     title = stringResource(R.string.phone_button_labels_title),
                     description = "Show Answer and Hang up text beside their icons.",
                     checked = settings.showButtonLabels,
@@ -221,11 +228,11 @@ internal fun PhoneTileScreen(
                     onCheckedChange = viewModel::setPhoneShowActions,
                 )
                 SettingsToggleCard(
-                    shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
-                    title = stringResource(R.string.phone_button_labels_title),
-                    description = "Show text labels beside outgoing call actions.",
-                    checked = settings.showButtonLabels,
-                    onCheckedChange = viewModel::setPhoneShowButtonLabels,
+                    shape = RoundedCornerShape(24.dp),
+                    title = "Mini call",
+                    description = "Keep an outgoing call in a compact pill with the caller and cancel action.",
+                    checked = settings.miniCall,
+                    onCheckedChange = viewModel::setPhoneMiniCall,
                 )
                 SectionLabel("Outgoing action colour")
                 ColorPickerCard(
@@ -284,21 +291,21 @@ internal fun PhoneTileScreen(
                     onCheckedChange = viewModel::setPhoneMiniCall,
                 )
 
-                SettingsToggleCard(
-                    shape = RoundedCornerShape(4.dp),
+                if (!settings.miniCall) SettingsToggleCard(
+                    shape = RoundedCornerShape(24.dp),
                     title = "Contact photo background",
                     description = "Use the caller's photo behind the expanded call controls. This never affects the compact or mini pill.",
                     checked = settings.expandedPhotoBackground,
                     onCheckedChange = viewModel::setPhoneExpandedPhotoBackground,
                 )
-                SettingsToggleCard(
-                    shape = RoundedCornerShape(4.dp),
+                if (!settings.miniCall) SettingsToggleCard(
+                    shape = RoundedCornerShape(24.dp),
                     title = "Blur background",
                     description = "Soften the contact photo to keep call controls and text readable.",
                     checked = settings.expandedPhotoBlur,
                     onCheckedChange = viewModel::setPhoneExpandedPhotoBlur,
                 )
-                if (settings.expandedPhotoBackground && settings.expandedPhotoBlur) {
+                if (!settings.miniCall && settings.expandedPhotoBackground && settings.expandedPhotoBlur) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             text = "Blur intensity · ${settings.expandedPhotoBlurRadius.toInt()} dp",
