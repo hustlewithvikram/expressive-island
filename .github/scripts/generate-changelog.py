@@ -12,14 +12,26 @@ def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True)
 
 
-def latest_stable_tag() -> str:
+def latest_stable_tag(target_version: str | None = None) -> str:
     tags = git("tag", "--list", "--sort=-version:refname").splitlines()
-    tag = next((item for item in tags if re.fullmatch(r"v?\d+\.\d+\.\d+", item)), None)
-    if not tag:
+    stable_tags: list[tuple[tuple[int, int, int], str]] = []
+    for item in tags:
+        match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", item)
+        if match:
+            stable_tags.append(((int(match.group(1)), int(match.group(2)), int(match.group(3))), item))
+
+    if target_version:
+        target_match = re.match(r"v?(\d+)\.(\d+)\.(\d+)", target_version)
+        if not target_match:
+            raise SystemExit(f"Cannot determine the stable baseline for version: {target_version}")
+        target = tuple(int(part) for part in target_match.groups())
+        stable_tags = [(number, name) for number, name in stable_tags if number < target]
+
+    if not stable_tags:
         raise SystemExit(
-            "No stable semantic-version tag found; refusing to generate an unbounded changelog."
+            "No previous stable semantic-version tag found; refusing to generate an unbounded changelog."
         )
-    return tag
+    return max(stable_tags, key=lambda item: item[0])[1]
 
 
 def collect_commits(base_tag: str) -> list[dict[str, object]]:
@@ -75,7 +87,7 @@ IGNORED_SUBJECT = re.compile(
 
 
 def generate(version: str | None = None) -> str:
-    base_tag = latest_stable_tag()
+    base_tag = latest_stable_tag(version)
     groups: dict[str, list[str]] = {
         "Features Added": [],
         "Features Improved": [],
