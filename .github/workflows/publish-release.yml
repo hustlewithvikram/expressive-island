@@ -243,6 +243,7 @@ jobs:
         with:
           tag_name: ${{ steps.validate.outputs.tag_name }}
           name: Expressive Island ${{ steps.validate.outputs.tag_name }}
+          target_commitish: ${{ steps.prepare.outputs.release_source_sha }}
           body_path: release-notes.md
           files: |
             release-assets/apk/expressive-island-release.apk
