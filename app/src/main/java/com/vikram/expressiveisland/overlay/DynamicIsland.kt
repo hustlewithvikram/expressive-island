@@ -378,36 +378,37 @@ internal fun DynamicIsland(
     }
     // Reserve the measured notch width plus balanced breathing room on both sides.
     val miniCallNotchGapDp = notchWidthDp + 12
+    val miniCallOptions = shownEvent?.call
+    val miniCallActions = shownEvent?.actions.orEmpty()
+    val miniPhotoWidthDp = if (callTiny && miniCallOptions?.showPhoto == true) {
+        (collapsed.heightDp - 8).coerceAtLeast(24)
+    } else 0
+    val miniActionCount = when {
+        callTiny && callIncoming && miniCallOptions?.showActions == true ->
+            (if (miniCallActions.any { it.answer }) 1 else 0) +
+                (if (miniCallActions.any { it.destructive || !it.answer }) 1 else 0)
+        callTiny && displayedCall?.outgoing == true && miniCallOptions?.showActions == true &&
+            miniCallActions.any { it.destructive || !it.answer } -> 1
+        else -> 0
+    }
+    val miniActionsWidthDp = if (miniActionCount > 0) {
+        miniActionCount * 36 + (miniActionCount - 1) * 8
+    } else 0
+    val miniDurationWidthDp = if (
+        callTiny && !callIncoming && displayedCall?.outgoing != true &&
+        miniCallOptions?.showDuration == true && miniDurationLabel != null
+    ) {
+        val textPx = 13f * densityContext.density
+        val measuredPx = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = textPx
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }.measureText(miniDurationLabel)
+        (measuredPx / densityContext.density).roundToInt() + 4
+    } else 0
+    val miniCallSideWidthDp = maxOf(miniPhotoWidthDp, miniActionsWidthDp, miniDurationWidthDp)
     val miniCallWidthPercent = if (callTiny) {
-        val options = shownEvent?.call
-        val photoWidthDp = if (options?.showPhoto == true) (collapsed.heightDp - 10).coerceAtLeast(24) else 0
-        val miniActions = shownEvent?.actions.orEmpty()
-        val miniActionCount = when {
-            callIncoming && options?.showActions == true ->
-                (if (miniActions.any { it.answer }) 1 else 0) +
-                    (if (miniActions.any { it.destructive || !it.answer }) 1 else 0)
-            displayedCall?.outgoing == true && options?.showActions == true &&
-                miniActions.any { it.destructive || !it.answer } -> 1
-            else -> 0
-        }
-        val miniActionsWidthDp = if (miniActionCount > 0) miniActionCount * 36 + (miniActionCount - 1) * 8 else 0
-        val durationWidthDp = if (!callIncoming && displayedCall?.outgoing != true &&
-            options?.showDuration == true && miniDurationLabel != null
-        ) {
-            val textPx = 13f * densityContext.density
-            val measuredPx = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = textPx
-                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-            }.measureText(miniDurationLabel)
-            (measuredPx / densityContext.density).roundToInt() + 4
-        } else 0
-        val trailingWidthDp = maxOf(miniActionsWidthDp, durationWidthDp)
-        // Keep the notch clearance exactly centred: both sides get the same slot width, with
-        // the photo centred in the left slot and actions/duration centred in the right slot.
-        val miniSideWidthDp = maxOf(photoWidthDp, trailingWidthDp)
-        val hasMiniContent = miniSideWidthDp > 0
-        val contentWidthDp = if (hasMiniContent) {
-            16 + miniSideWidthDp * 2 + miniCallNotchGapDp
+        val contentWidthDp = if (miniCallSideWidthDp > 0) {
+            16 + miniCallSideWidthDp * 2 + miniCallNotchGapDp
         } else 30
         ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
     } else collapsed.widthPercent
@@ -1145,18 +1146,7 @@ internal fun DynamicIsland(
                                             onCall = displayedCall,
                                             heightDp = dims.heightDp,
                                             notchGapDp = miniCallNotchGapDp,
-                                            sideWidthDp = maxOf(
-                                                if (e.call.showPhoto) (dims.heightDp - 10).coerceAtLeast(24) else 0,
-                                                if (callIncoming && e.call.showActions) {
-                                                    (if (e.actions.any { it.answer }) 36 else 0) +
-                                                        (if (e.actions.any { it.destructive || !it.answer }) 36 else 0) +
-                                                        (if (e.actions.any { it.answer } && e.actions.any { it.destructive || !it.answer }) 8 else 0)
-                                                } else if (displayedCall?.outgoing == true && e.call.showActions &&
-                                                    e.actions.any { it.destructive || !it.answer }
-                                                ) 36 else if (e.call.showDuration && displayedCall?.startTimeMs != null &&
-                                                    !callIncoming && displayedCall?.outgoing != true
-                                                ) 48 else 0,
-                                            ),
+                                            sideWidthDp = miniCallSideWidthDp,
                                             incoming = callIncoming,
                                             onAction = dispatchCallAction,
                                         )
