@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.vikram.expressiveisland.data.MiniCallTapAction
 import com.vikram.expressiveisland.data.CutoutColor
 import com.vikram.expressiveisland.data.DynamicRole
 import com.vikram.expressiveisland.data.DownloadProgressStyle
@@ -225,7 +226,15 @@ data class CallTileOptions(
     val incomingAnswerColor: CutoutColor = CutoutColor.Dynamic(DynamicRole.PRIMARY),
     val incomingHangUpColor: CutoutColor = CutoutColor.Solid(0xFFEF4444),
     val expandedHangUpColor: CutoutColor = CutoutColor.Solid(0xFFEF4444),
-    /** Compact mini-call pill while a call is connected. */
+    /** Independent compact-pill mode for each call lifecycle state. */
+    val incomingMiniCall: Boolean = false,
+    val outgoingMiniCall: Boolean = false,
+    val ongoingMiniCall: Boolean = false,
+    /** Tap behaviour for each compact-pill state. */
+    val incomingMiniTapAction: MiniCallTapAction = MiniCallTapAction.EXPAND_ISLAND,
+    val outgoingMiniTapAction: MiniCallTapAction = MiniCallTapAction.EXPAND_ISLAND,
+    val ongoingMiniTapAction: MiniCallTapAction = MiniCallTapAction.EXPAND_ISLAND,
+    /** Legacy aggregate for older event producers. */
     val miniCall: Boolean = false,
     val expandedPhotoBackground: Boolean = false,
     val expandedPhotoBlur: Boolean = true,
