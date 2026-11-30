@@ -137,6 +137,18 @@ internal fun PhoneTileScreen(
                 .padding(horizontal = 4.dp),
         )
 
+        SettingsToggleCard(
+            shape = RoundedCornerShape(24.dp),
+            title = "Enable ${selectedTab.label.toLowerCase()} calls",
+            description = "Show or hide this call type in the island.",
+            checked = stateEnabled,
+            onCheckedChange = { viewModel.setPhoneCallStateEnabled(when (selectedTab) {
+                PhoneSettingsTab.INCOMING -> CallState.INCOMING
+                PhoneSettingsTab.OUTGOING -> CallState.OUTGOING
+                PhoneSettingsTab.ONGOING -> CallState.ONGOING
+            }, it) },
+        )
+
         ExpressiveSegmentedRow(
             options = PhonePresentationTab.entries.map { it.label },
             selectedIndex = PhonePresentationTab.entries.indexOf(selectedPresentation),
@@ -201,6 +213,8 @@ internal fun PhoneTileScreen(
                     PhoneSettingsTab.ONGOING -> CallState.ONGOING
                 }, it) },
             )
+        } else if (selectedPresentation == PhonePresentationTab.MINI) {
+            Text("${selectedTab.label} calls are disabled.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
         }
 
         if (selectedPresentation == PhonePresentationTab.EXPANDED && stateEnabled && settings.showPhoto && !contactsGranted) {
@@ -221,13 +235,6 @@ internal fun PhoneTileScreen(
         if (selectedPresentation == PhonePresentationTab.EXPANDED) when (selectedTab) {
             PhoneSettingsTab.INCOMING -> {
                 SectionLabel("Incoming call")
-                SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
-                    title = "Enable incoming calls",
-                    description = "Show the island for incoming calls. Turn this off to ignore incoming-call events.",
-                    checked = settings.incomingEnabled,
-                    onCheckedChange = { viewModel.setPhoneCallStateEnabled(CallState.INCOMING, it) },
-                )
                 if (settings.incomingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
@@ -301,13 +308,6 @@ internal fun PhoneTileScreen(
 
             PhoneSettingsTab.OUTGOING -> {
                 SectionLabel("Outgoing call")
-                SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
-                    title = "Enable outgoing calls",
-                    description = "Show the island while a call is dialing.",
-                    checked = settings.outgoingEnabled,
-                    onCheckedChange = { viewModel.setPhoneCallStateEnabled(CallState.OUTGOING, it) },
-                )
                 if (settings.outgoingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
@@ -359,13 +359,6 @@ internal fun PhoneTileScreen(
 
             PhoneSettingsTab.ONGOING -> {
                 SectionLabel("Ongoing call")
-                SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
-                    title = "Enable ongoing calls",
-                    description = "Show the island for connected calls and their duration.",
-                    checked = settings.ongoingEnabled,
-                    onCheckedChange = { viewModel.setPhoneCallStateEnabled(CallState.ONGOING, it) },
-                )
                 if (settings.ongoingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
