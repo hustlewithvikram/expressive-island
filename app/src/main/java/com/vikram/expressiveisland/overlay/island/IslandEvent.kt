@@ -220,6 +220,8 @@ data class CallTileOptions(
     val miniShowPhoto: Boolean = showPhoto,
     val miniShowActions: Boolean = showActions,
     val miniShowDuration: Boolean = showDuration,
+    /** Whether a newly detected call starts in the expanded presentation. */
+    val defaultExpanded: Boolean = false,
     /** Use the taller two-row layout for an incoming (ringing) call instead of the compact single row. */
     val incomingExpandedLayout: Boolean,
     /** Fill of the hang-up / end-call button. */
