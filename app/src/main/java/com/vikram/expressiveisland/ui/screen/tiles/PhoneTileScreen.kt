@@ -139,7 +139,7 @@ internal fun PhoneTileScreen(
 
         SettingsToggleCard(
             shape = RoundedCornerShape(24.dp),
-            title = "Enable ${selectedTab.label.toLowerCase()} calls",
+            title = "Enable ${selectedTab.label.lowercase()} calls",
             description = "Show or hide this call type in the island.",
             checked = stateEnabled,
             onCheckedChange = { viewModel.setPhoneCallStateEnabled(when (selectedTab) {
