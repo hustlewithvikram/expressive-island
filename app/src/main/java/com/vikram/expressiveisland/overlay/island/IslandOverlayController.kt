@@ -2078,7 +2078,18 @@ class IslandOverlayController(private val context: Context) {
      */
     private fun currentHeightBonusDp(expanded: Boolean): Int {
         val event = currentEvent.value
-        if (expanded && event?.call != null && callContentHeightEventId == event.id && callContentHeightDp > 0) {
+        val callState = OnCallBus.state.value
+        val isIncomingCall = event?.call != null && if (previewPinned && event.id == -1L) {
+            previewContent.detail.contains("Incoming", ignoreCase = true)
+        } else {
+            callState?.ongoing == false && callState.outgoing != true
+        }
+        // Incoming calls use their own two-button layout and fixed incoming-height formula.
+        // Only outgoing/connected calls use the measured controls layout height.
+        if (
+            expanded && event?.call != null && !isIncomingCall &&
+            callContentHeightEventId == event.id && callContentHeightDp > 0
+        ) {
             return (callContentHeightDp - layoutState.value.expanded.heightDp).coerceAtLeast(0)
         }
         if (expanded && event?.assistant != null && event.assistant.displayAnswerInCutout) {
