@@ -227,6 +227,11 @@ internal fun PhoneTileScreen(
             defaultLabel = stringResource(R.string.music_default_accent),
             defaultColor = Color(DynamicTile.PHONE.accent),
         )
+        ColorPickerCard(
+            label = stringResource(R.string.phone_other_color_label),
+            selected = settings.otherButtonColor,
+            onSelect = { it?.let(viewModel::setPhoneOtherButtonColor) },
+        )
 
         if (selectedPresentation == PhonePresentationTab.MINI && stateEnabled) {
             SectionLabel("Mini pill appearance")
@@ -363,12 +368,7 @@ internal fun PhoneTileScreen(
                 )
                 }
 
-                SectionLabel("Outgoing action colour")
-                ColorPickerCard(
-                    label = stringResource(R.string.phone_other_color_label),
-                    selected = settings.otherButtonColor,
-                    onSelect = { it?.let(viewModel::setPhoneOtherButtonColor) },
-                )
+                SectionLabel("Outgoing hang-up colour")
                 ColorPickerCard(
                     label = stringResource(R.string.phone_hangup_color_label),
                     selected = settings.hangUpColor,
@@ -447,11 +447,6 @@ internal fun PhoneTileScreen(
                 }
 
                 SectionLabel("In-call button colours")
-                ColorPickerCard(
-                    label = stringResource(R.string.phone_other_color_label),
-                    selected = settings.otherButtonColor,
-                    onSelect = { it?.let(viewModel::setPhoneOtherButtonColor) },
-                )
                 ColorPickerCard(
                     label = stringResource(R.string.phone_expanded_hangup_color_label),
                     selected = settings.expandedHangUpColor,
