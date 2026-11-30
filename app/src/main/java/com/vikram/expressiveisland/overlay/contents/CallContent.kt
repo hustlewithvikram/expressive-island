@@ -547,17 +547,15 @@ fun MiniCallContent(
                 modifier = Modifier.width(photoWidthDp.dp).fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                if (call.miniShowPhoto) {
-                    if (photo != null) {
-                        Image(
-                            bitmap = photo,
-                            contentDescription = "Caller photo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(avatarSize).clip(CircleShape),
-                        )
-                    } else {
-                        IconBadge(event = event, badgeSize = avatarSize, iconSize = 18.dp)
-                    }
+                if (call.miniShowPhoto && photo != null) {
+                    Image(
+                        bitmap = photo,
+                        contentDescription = "Caller photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(avatarSize).clip(CircleShape),
+                    )
+                } else {
+                    IconBadge(event = event, badgeSize = avatarSize, iconSize = 18.dp)
                 }
             }
 
