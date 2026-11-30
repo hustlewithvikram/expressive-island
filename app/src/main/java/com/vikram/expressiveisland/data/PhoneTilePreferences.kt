@@ -43,6 +43,26 @@ data class PhoneTileSettings(
     val incomingDefaultCallUiExpanded: Boolean = DEFAULT_CALL_UI_EXPANDED,
     val outgoingDefaultCallUiExpanded: Boolean = DEFAULT_CALL_UI_EXPANDED,
     val ongoingDefaultCallUiExpanded: Boolean = DEFAULT_CALL_UI_EXPANDED,
+    // Expanded content preferences are independent for each call lifecycle state.
+    val incomingShowPhoto: Boolean = DEFAULT_SHOW_PHOTO,
+    val outgoingShowPhoto: Boolean = DEFAULT_SHOW_PHOTO,
+    val ongoingShowPhoto: Boolean = DEFAULT_SHOW_PHOTO,
+    val incomingShowActions: Boolean = DEFAULT_SHOW_ACTIONS,
+    val outgoingShowActions: Boolean = DEFAULT_SHOW_ACTIONS,
+    val ongoingShowActions: Boolean = DEFAULT_SHOW_ACTIONS,
+    val incomingShowDuration: Boolean = DEFAULT_SHOW_DURATION,
+    val outgoingShowDuration: Boolean = DEFAULT_SHOW_DURATION,
+    val ongoingShowDuration: Boolean = DEFAULT_SHOW_DURATION,
+    // Mini-pill appearance is independently configurable per call state too.
+    val incomingMiniShowPhoto: Boolean = DEFAULT_SHOW_PHOTO,
+    val outgoingMiniShowPhoto: Boolean = DEFAULT_SHOW_PHOTO,
+    val ongoingMiniShowPhoto: Boolean = DEFAULT_SHOW_PHOTO,
+    val incomingMiniShowActions: Boolean = DEFAULT_SHOW_ACTIONS,
+    val outgoingMiniShowActions: Boolean = DEFAULT_SHOW_ACTIONS,
+    val ongoingMiniShowActions: Boolean = DEFAULT_SHOW_ACTIONS,
+    val incomingMiniShowDuration: Boolean = DEFAULT_SHOW_DURATION,
+    val outgoingMiniShowDuration: Boolean = DEFAULT_SHOW_DURATION,
+    val ongoingMiniShowDuration: Boolean = DEFAULT_SHOW_DURATION,
     /** Show text labels beside the incoming call's wide Answer / Decline icons. */
     val showButtonLabels: Boolean = DEFAULT_SHOW_BUTTON_LABELS,
     /**
@@ -129,8 +149,26 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             miniShowDuration = prefs[MINI_SHOW_DURATION] ?: prefs[SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
             defaultCallUiExpanded = prefs[DEFAULT_CALL_UI_EXPANDED] ?: PhoneTileSettings.DEFAULT_CALL_UI_EXPANDED,
             incomingDefaultCallUiExpanded = prefs[INCOMING_DEFAULT_CALL_UI_EXPANDED] ?: prefs[DEFAULT_CALL_UI_EXPANDED] ?: PhoneTileSettings.DEFAULT_CALL_UI_EXPANDED,
+            incomingShowPhoto = prefs[INCOMING_SHOW_PHOTO] ?: prefs[SHOW_PHOTO] ?: PhoneTileSettings.DEFAULT_SHOW_PHOTO,
+            incomingShowActions = prefs[INCOMING_SHOW_ACTIONS] ?: prefs[SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
+            incomingShowDuration = prefs[INCOMING_SHOW_DURATION] ?: prefs[SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
+            incomingMiniShowPhoto = prefs[INCOMING_MINI_SHOW_PHOTO] ?: prefs[MINI_SHOW_PHOTO] ?: PhoneTileSettings.DEFAULT_SHOW_PHOTO,
+            incomingMiniShowActions = prefs[INCOMING_MINI_SHOW_ACTIONS] ?: prefs[MINI_SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
+            incomingMiniShowDuration = prefs[INCOMING_MINI_SHOW_DURATION] ?: prefs[MINI_SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
             outgoingDefaultCallUiExpanded = prefs[OUTGOING_DEFAULT_CALL_UI_EXPANDED] ?: prefs[DEFAULT_CALL_UI_EXPANDED] ?: PhoneTileSettings.DEFAULT_CALL_UI_EXPANDED,
+            outgoingShowPhoto = prefs[OUTGOING_SHOW_PHOTO] ?: prefs[SHOW_PHOTO] ?: PhoneTileSettings.DEFAULT_SHOW_PHOTO,
+            outgoingShowActions = prefs[OUTGOING_SHOW_ACTIONS] ?: prefs[SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
+            outgoingShowDuration = prefs[OUTGOING_SHOW_DURATION] ?: prefs[SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
+            outgoingMiniShowPhoto = prefs[OUTGOING_MINI_SHOW_PHOTO] ?: prefs[MINI_SHOW_PHOTO] ?: PhoneTileSettings.DEFAULT_SHOW_PHOTO,
+            outgoingMiniShowActions = prefs[OUTGOING_MINI_SHOW_ACTIONS] ?: prefs[MINI_SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
+            outgoingMiniShowDuration = prefs[OUTGOING_MINI_SHOW_DURATION] ?: prefs[MINI_SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
             ongoingDefaultCallUiExpanded = prefs[ONGOING_DEFAULT_CALL_UI_EXPANDED] ?: prefs[DEFAULT_CALL_UI_EXPANDED] ?: PhoneTileSettings.DEFAULT_CALL_UI_EXPANDED,
+            ongoingShowPhoto = prefs[ONGOING_SHOW_PHOTO] ?: prefs[SHOW_PHOTO] ?: PhoneTileSettings.DEFAULT_SHOW_PHOTO,
+            ongoingShowActions = prefs[ONGOING_SHOW_ACTIONS] ?: prefs[SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
+            ongoingShowDuration = prefs[ONGOING_SHOW_DURATION] ?: prefs[SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
+            ongoingMiniShowPhoto = prefs[ONGOING_MINI_SHOW_PHOTO] ?: prefs[MINI_SHOW_PHOTO] ?: PhoneTileSettings.DEFAULT_SHOW_PHOTO,
+            ongoingMiniShowActions = prefs[ONGOING_MINI_SHOW_ACTIONS] ?: prefs[MINI_SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
+            ongoingMiniShowDuration = prefs[ONGOING_MINI_SHOW_DURATION] ?: prefs[MINI_SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
             showButtonLabels = prefs[SHOW_BUTTON_LABELS] ?: PhoneTileSettings.DEFAULT_SHOW_BUTTON_LABELS,
             expandedIncomingLayout = prefs[EXPANDED_INCOMING] ?: PhoneTileSettings.DEFAULT_EXPANDED_INCOMING,
             incomingMiniCall = prefs[INCOMING_MINI_CALL]
@@ -185,6 +223,24 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             put("incomingDefaultCallUiExpanded", s.incomingDefaultCallUiExpanded)
             put("outgoingDefaultCallUiExpanded", s.outgoingDefaultCallUiExpanded)
             put("ongoingDefaultCallUiExpanded", s.ongoingDefaultCallUiExpanded)
+            put("incomingShowPhoto", s.incomingShowPhoto)
+            put("incomingShowActions", s.incomingShowActions)
+            put("incomingShowDuration", s.incomingShowDuration)
+            put("incomingMiniShowPhoto", s.incomingMiniShowPhoto)
+            put("incomingMiniShowActions", s.incomingMiniShowActions)
+            put("incomingMiniShowDuration", s.incomingMiniShowDuration)
+            put("outgoingShowPhoto", s.outgoingShowPhoto)
+            put("outgoingShowActions", s.outgoingShowActions)
+            put("outgoingShowDuration", s.outgoingShowDuration)
+            put("outgoingMiniShowPhoto", s.outgoingMiniShowPhoto)
+            put("outgoingMiniShowActions", s.outgoingMiniShowActions)
+            put("outgoingMiniShowDuration", s.outgoingMiniShowDuration)
+            put("ongoingShowPhoto", s.ongoingShowPhoto)
+            put("ongoingShowActions", s.ongoingShowActions)
+            put("ongoingShowDuration", s.ongoingShowDuration)
+            put("ongoingMiniShowPhoto", s.ongoingMiniShowPhoto)
+            put("ongoingMiniShowActions", s.ongoingMiniShowActions)
+            put("ongoingMiniShowDuration", s.ongoingMiniShowDuration)
             put("showButtonLabels", s.showButtonLabels)
             put("expandedIncomingLayout", s.expandedIncomingLayout)
             put("miniCall", s.miniCall)
@@ -230,6 +286,24 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             else if (obj.has("defaultCallUiExpanded")) it[OUTGOING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("defaultCallUiExpanded")
             if (obj.has("ongoingDefaultCallUiExpanded")) it[ONGOING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("ongoingDefaultCallUiExpanded")
             else if (obj.has("defaultCallUiExpanded")) it[ONGOING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("defaultCallUiExpanded")
+            if (obj.has("incomingShowPhoto")) it[INCOMING_SHOW_PHOTO] = obj.getBoolean("incomingShowPhoto")
+            if (obj.has("incomingShowActions")) it[INCOMING_SHOW_ACTIONS] = obj.getBoolean("incomingShowActions")
+            if (obj.has("incomingShowDuration")) it[INCOMING_SHOW_DURATION] = obj.getBoolean("incomingShowDuration")
+            if (obj.has("incomingMiniShowPhoto")) it[INCOMING_MINI_SHOW_PHOTO] = obj.getBoolean("incomingMiniShowPhoto")
+            if (obj.has("incomingMiniShowActions")) it[INCOMING_MINI_SHOW_ACTIONS] = obj.getBoolean("incomingMiniShowActions")
+            if (obj.has("incomingMiniShowDuration")) it[INCOMING_MINI_SHOW_DURATION] = obj.getBoolean("incomingMiniShowDuration")
+            if (obj.has("outgoingShowPhoto")) it[OUTGOING_SHOW_PHOTO] = obj.getBoolean("outgoingShowPhoto")
+            if (obj.has("outgoingShowActions")) it[OUTGOING_SHOW_ACTIONS] = obj.getBoolean("outgoingShowActions")
+            if (obj.has("outgoingShowDuration")) it[OUTGOING_SHOW_DURATION] = obj.getBoolean("outgoingShowDuration")
+            if (obj.has("outgoingMiniShowPhoto")) it[OUTGOING_MINI_SHOW_PHOTO] = obj.getBoolean("outgoingMiniShowPhoto")
+            if (obj.has("outgoingMiniShowActions")) it[OUTGOING_MINI_SHOW_ACTIONS] = obj.getBoolean("outgoingMiniShowActions")
+            if (obj.has("outgoingMiniShowDuration")) it[OUTGOING_MINI_SHOW_DURATION] = obj.getBoolean("outgoingMiniShowDuration")
+            if (obj.has("ongoingShowPhoto")) it[ONGOING_SHOW_PHOTO] = obj.getBoolean("ongoingShowPhoto")
+            if (obj.has("ongoingShowActions")) it[ONGOING_SHOW_ACTIONS] = obj.getBoolean("ongoingShowActions")
+            if (obj.has("ongoingShowDuration")) it[ONGOING_SHOW_DURATION] = obj.getBoolean("ongoingShowDuration")
+            if (obj.has("ongoingMiniShowPhoto")) it[ONGOING_MINI_SHOW_PHOTO] = obj.getBoolean("ongoingMiniShowPhoto")
+            if (obj.has("ongoingMiniShowActions")) it[ONGOING_MINI_SHOW_ACTIONS] = obj.getBoolean("ongoingMiniShowActions")
+            if (obj.has("ongoingMiniShowDuration")) it[ONGOING_MINI_SHOW_DURATION] = obj.getBoolean("ongoingMiniShowDuration")
             if (obj.has("showButtonLabels")) it[SHOW_BUTTON_LABELS] = obj.getBoolean("showButtonLabels")
             if (obj.has("expandedIncomingLayout")) it[EXPANDED_INCOMING] = obj.getBoolean("expandedIncomingLayout")
             // Older backups had one shared miniCall flag. Preserve it for all states unless
@@ -290,6 +364,25 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
     suspend fun setMiniShowPhoto(enabled: Boolean) = context.phoneTileDataStore.edit { it[MINI_SHOW_PHOTO] = enabled }
     suspend fun setMiniShowActions(enabled: Boolean) = context.phoneTileDataStore.edit { it[MINI_SHOW_ACTIONS] = enabled }
     suspend fun setMiniShowDuration(enabled: Boolean) = context.phoneTileDataStore.edit { it[MINI_SHOW_DURATION] = enabled }
+
+    suspend fun setIncomingShowPhoto(value: Boolean) = context.phoneTileDataStore.edit { it[INCOMING_SHOW_PHOTO] = value }
+    suspend fun setIncomingShowActions(value: Boolean) = context.phoneTileDataStore.edit { it[INCOMING_SHOW_ACTIONS] = value }
+    suspend fun setIncomingShowDuration(value: Boolean) = context.phoneTileDataStore.edit { it[INCOMING_SHOW_DURATION] = value }
+    suspend fun setIncomingMiniShowPhoto(value: Boolean) = context.phoneTileDataStore.edit { it[INCOMING_MINI_SHOW_PHOTO] = value }
+    suspend fun setIncomingMiniShowActions(value: Boolean) = context.phoneTileDataStore.edit { it[INCOMING_MINI_SHOW_ACTIONS] = value }
+    suspend fun setIncomingMiniShowDuration(value: Boolean) = context.phoneTileDataStore.edit { it[INCOMING_MINI_SHOW_DURATION] = value }
+    suspend fun setOutgoingShowPhoto(value: Boolean) = context.phoneTileDataStore.edit { it[OUTGOING_SHOW_PHOTO] = value }
+    suspend fun setOutgoingShowActions(value: Boolean) = context.phoneTileDataStore.edit { it[OUTGOING_SHOW_ACTIONS] = value }
+    suspend fun setOutgoingShowDuration(value: Boolean) = context.phoneTileDataStore.edit { it[OUTGOING_SHOW_DURATION] = value }
+    suspend fun setOutgoingMiniShowPhoto(value: Boolean) = context.phoneTileDataStore.edit { it[OUTGOING_MINI_SHOW_PHOTO] = value }
+    suspend fun setOutgoingMiniShowActions(value: Boolean) = context.phoneTileDataStore.edit { it[OUTGOING_MINI_SHOW_ACTIONS] = value }
+    suspend fun setOutgoingMiniShowDuration(value: Boolean) = context.phoneTileDataStore.edit { it[OUTGOING_MINI_SHOW_DURATION] = value }
+    suspend fun setOngoingShowPhoto(value: Boolean) = context.phoneTileDataStore.edit { it[ONGOING_SHOW_PHOTO] = value }
+    suspend fun setOngoingShowActions(value: Boolean) = context.phoneTileDataStore.edit { it[ONGOING_SHOW_ACTIONS] = value }
+    suspend fun setOngoingShowDuration(value: Boolean) = context.phoneTileDataStore.edit { it[ONGOING_SHOW_DURATION] = value }
+    suspend fun setOngoingMiniShowPhoto(value: Boolean) = context.phoneTileDataStore.edit { it[ONGOING_MINI_SHOW_PHOTO] = value }
+    suspend fun setOngoingMiniShowActions(value: Boolean) = context.phoneTileDataStore.edit { it[ONGOING_MINI_SHOW_ACTIONS] = value }
+    suspend fun setOngoingMiniShowDuration(value: Boolean) = context.phoneTileDataStore.edit { it[ONGOING_MINI_SHOW_DURATION] = value }
 
     suspend fun setDefaultCallUiExpanded(state: CallState, expanded: Boolean) = context.phoneTileDataStore.edit {
         it[when (state) {
@@ -400,6 +493,24 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
         val INCOMING_DEFAULT_CALL_UI_EXPANDED = booleanPreferencesKey("incoming_default_call_ui_expanded")
         val OUTGOING_DEFAULT_CALL_UI_EXPANDED = booleanPreferencesKey("outgoing_default_call_ui_expanded")
         val ONGOING_DEFAULT_CALL_UI_EXPANDED = booleanPreferencesKey("ongoing_default_call_ui_expanded")
+        val INCOMING_SHOW_PHOTO = booleanPreferencesKey("incoming_show_photo")
+        val INCOMING_SHOW_ACTIONS = booleanPreferencesKey("incoming_show_actions")
+        val INCOMING_SHOW_DURATION = booleanPreferencesKey("incoming_show_duration")
+        val INCOMING_MINI_SHOW_PHOTO = booleanPreferencesKey("incoming_mini_show_photo")
+        val INCOMING_MINI_SHOW_ACTIONS = booleanPreferencesKey("incoming_mini_show_actions")
+        val INCOMING_MINI_SHOW_DURATION = booleanPreferencesKey("incoming_mini_show_duration")
+        val OUTGOING_SHOW_PHOTO = booleanPreferencesKey("outgoing_show_photo")
+        val OUTGOING_SHOW_ACTIONS = booleanPreferencesKey("outgoing_show_actions")
+        val OUTGOING_SHOW_DURATION = booleanPreferencesKey("outgoing_show_duration")
+        val OUTGOING_MINI_SHOW_PHOTO = booleanPreferencesKey("outgoing_mini_show_photo")
+        val OUTGOING_MINI_SHOW_ACTIONS = booleanPreferencesKey("outgoing_mini_show_actions")
+        val OUTGOING_MINI_SHOW_DURATION = booleanPreferencesKey("outgoing_mini_show_duration")
+        val ONGOING_SHOW_PHOTO = booleanPreferencesKey("ongoing_show_photo")
+        val ONGOING_SHOW_ACTIONS = booleanPreferencesKey("ongoing_show_actions")
+        val ONGOING_SHOW_DURATION = booleanPreferencesKey("ongoing_show_duration")
+        val ONGOING_MINI_SHOW_PHOTO = booleanPreferencesKey("ongoing_mini_show_photo")
+        val ONGOING_MINI_SHOW_ACTIONS = booleanPreferencesKey("ongoing_mini_show_actions")
+        val ONGOING_MINI_SHOW_DURATION = booleanPreferencesKey("ongoing_mini_show_duration")
         val SHOW_DURATION = booleanPreferencesKey("show_duration")
         val SHOW_ACTIONS = booleanPreferencesKey("show_actions")
         val SHOW_BUTTON_LABELS = booleanPreferencesKey("show_button_labels")
