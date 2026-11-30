@@ -34,6 +34,10 @@ data class PhoneTileSettings(
     val showDuration: Boolean = DEFAULT_SHOW_DURATION,
     /** Show the call's action buttons (Hang up, and any others the dialer exposes). */
     val showActions: Boolean = DEFAULT_SHOW_ACTIONS,
+    /** Independent compact-pill options; legacy showPhoto/showActions remain expanded settings. */
+    val miniShowPhoto: Boolean = DEFAULT_SHOW_PHOTO,
+    val miniShowActions: Boolean = DEFAULT_SHOW_ACTIONS,
+    val miniShowDuration: Boolean = DEFAULT_SHOW_DURATION,
     /** Show text labels beside the incoming call's wide Answer / Decline icons. */
     val showButtonLabels: Boolean = DEFAULT_SHOW_BUTTON_LABELS,
     /**
@@ -114,6 +118,9 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             showPhoto = prefs[SHOW_PHOTO] ?: PhoneTileSettings.DEFAULT_SHOW_PHOTO,
             showDuration = prefs[SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
             showActions = prefs[SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
+            miniShowPhoto = prefs[MINI_SHOW_PHOTO] ?: prefs[SHOW_PHOTO] ?: PhoneTileSettings.DEFAULT_SHOW_PHOTO,
+            miniShowActions = prefs[MINI_SHOW_ACTIONS] ?: prefs[SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
+            miniShowDuration = prefs[MINI_SHOW_DURATION] ?: prefs[SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
             showButtonLabels = prefs[SHOW_BUTTON_LABELS] ?: PhoneTileSettings.DEFAULT_SHOW_BUTTON_LABELS,
             expandedIncomingLayout = prefs[EXPANDED_INCOMING] ?: PhoneTileSettings.DEFAULT_EXPANDED_INCOMING,
             incomingMiniCall = prefs[INCOMING_MINI_CALL]
@@ -161,6 +168,9 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             put("showPhoto", s.showPhoto)
             put("showDuration", s.showDuration)
             put("showActions", s.showActions)
+            put("miniShowPhoto", s.miniShowPhoto)
+            put("miniShowActions", s.miniShowActions)
+            put("miniShowDuration", s.miniShowDuration)
             put("showButtonLabels", s.showButtonLabels)
             put("expandedIncomingLayout", s.expandedIncomingLayout)
             put("miniCall", s.miniCall)
@@ -193,6 +203,12 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             if (obj.has("showPhoto")) it[SHOW_PHOTO] = obj.getBoolean("showPhoto")
             if (obj.has("showDuration")) it[SHOW_DURATION] = obj.getBoolean("showDuration")
             if (obj.has("showActions")) it[SHOW_ACTIONS] = obj.getBoolean("showActions")
+            if (obj.has("miniShowPhoto")) it[MINI_SHOW_PHOTO] = obj.getBoolean("miniShowPhoto")
+            else if (obj.has("showPhoto")) it[MINI_SHOW_PHOTO] = obj.getBoolean("showPhoto")
+            if (obj.has("miniShowActions")) it[MINI_SHOW_ACTIONS] = obj.getBoolean("miniShowActions")
+            else if (obj.has("showActions")) it[MINI_SHOW_ACTIONS] = obj.getBoolean("showActions")
+            if (obj.has("miniShowDuration")) it[MINI_SHOW_DURATION] = obj.getBoolean("miniShowDuration")
+            else if (obj.has("showDuration")) it[MINI_SHOW_DURATION] = obj.getBoolean("showDuration")
             if (obj.has("showButtonLabels")) it[SHOW_BUTTON_LABELS] = obj.getBoolean("showButtonLabels")
             if (obj.has("expandedIncomingLayout")) it[EXPANDED_INCOMING] = obj.getBoolean("expandedIncomingLayout")
             // Older backups had one shared miniCall flag. Preserve it for all states unless
@@ -249,6 +265,10 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
     suspend fun setShowPhoto(enabled: Boolean) = context.phoneTileDataStore.edit {
         it[SHOW_PHOTO] = enabled
     }
+
+    suspend fun setMiniShowPhoto(enabled: Boolean) = context.phoneTileDataStore.edit { it[MINI_SHOW_PHOTO] = enabled }
+    suspend fun setMiniShowActions(enabled: Boolean) = context.phoneTileDataStore.edit { it[MINI_SHOW_ACTIONS] = enabled }
+    suspend fun setMiniShowDuration(enabled: Boolean) = context.phoneTileDataStore.edit { it[MINI_SHOW_DURATION] = enabled }
 
     suspend fun setShowDuration(enabled: Boolean) = context.phoneTileDataStore.edit {
         it[SHOW_DURATION] = enabled
@@ -344,6 +364,9 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
 
     private companion object {
         val SHOW_PHOTO = booleanPreferencesKey("show_photo")
+        val MINI_SHOW_PHOTO = booleanPreferencesKey("mini_show_photo")
+        val MINI_SHOW_ACTIONS = booleanPreferencesKey("mini_show_actions")
+        val MINI_SHOW_DURATION = booleanPreferencesKey("mini_show_duration")
         val SHOW_DURATION = booleanPreferencesKey("show_duration")
         val SHOW_ACTIONS = booleanPreferencesKey("show_actions")
         val SHOW_BUTTON_LABELS = booleanPreferencesKey("show_button_labels")
