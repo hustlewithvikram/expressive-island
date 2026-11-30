@@ -255,14 +255,18 @@ internal fun DynamicIsland(
     // The resting pill always retains its touch target; showsWhenEmpty controls only visibility.
     val emptyPill = event == null
 
-    val initialExpandedState =
-        if (forcedExpanded == false) false else (shownEvent?.initiallyExpanded ?: false)
+    val initialExpandedState = when {
+        shownEvent?.call != null && shownEvent.id == -1L && forcedExpanded != null -> forcedExpanded
+        shownEvent?.call != null -> shownEvent.call.defaultExpanded
+        forcedExpanded == false -> false
+        else -> shownEvent?.initiallyExpanded ?: false
+    }
     //var tapExpanded by remember(shownEvent?.id, forcedExpanded) { mutableStateOf(initialExpandedState) }
 
-    val expansionKey = if (shownEvent?.media != null) {
-        "media"
-    } else {
-        shownEvent?.id
+    val expansionKey = when {
+        shownEvent?.media != null -> "media"
+        shownEvent?.id == -1L && shownEvent.call != null -> "call-preview:${shownEvent.detail}"
+        else -> shownEvent?.id
     }
 
     var tapExpanded by remember(expansionKey, forcedExpanded) {
@@ -304,11 +308,9 @@ internal fun DynamicIsland(
             outgoing = previewOutgoing && !previewCallConnected,
         )
     } else liveCall
-    val miniCallEnabled = when {
-        callIncoming -> shownEvent?.call?.incomingMiniCall == true
-        displayedCall?.outgoing == true || previewOutgoing -> shownEvent?.call?.outgoingMiniCall == true
-        else -> shownEvent?.call?.ongoingMiniCall == true
-    }
+    // Calls have exactly two presentations: the compact pill and the expanded call surface.
+    // The old per-call-type mini switches created an unwanted intermediate single-row state.
+    val miniCallEnabled = isCall
     val miniCallTapAction = when {
         callIncoming -> shownEvent?.call?.incomingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
         displayedCall?.outgoing == true || previewOutgoing ->
@@ -336,8 +338,7 @@ internal fun DynamicIsland(
     val isAssistantNormalOnly =
         shownEvent?.assistant != null && !shownEvent.assistant.displayAnswerInCutout
     // Ringing calls are normally pill-only, but mini-call mode can expand into the answer/decline UI.
-    val isNormalOnly = (isCall && callIncoming && !miniCallEnabled) ||
-        isAssistantNormalOnly || shownEvent?.normalOnly == true
+    val isNormalOnly = isAssistantNormalOnly || shownEvent?.normalOnly == true
     val centerExpanded = emptyPill && cameraHoleQuickActions && tapExpanded
 
     // Phone mini-call previews remain interactive even though the preview host normally pins
@@ -360,7 +361,7 @@ internal fun DynamicIsland(
     var miniCallNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(callTiny, displayedCall?.startTimeMs, shownEvent?.call?.showDuration) {
         val start = displayedCall?.startTimeMs
-        if (callTiny && start != null && shownEvent?.call?.showDuration == true) {
+        if (callTiny && start != null && shownEvent?.call?.miniShowDuration == true) {
             while (true) {
                 miniCallNowMs = System.currentTimeMillis()
                 delay(1_000L)
@@ -387,11 +388,11 @@ internal fun DynamicIsland(
     val miniCallNotchGapDp = if (displayedCall?.outgoing == true || previewOutgoing) notchWidthDp else notchWidthDp * 2
     val miniCallOptions = shownEvent?.call
     val miniCallActions = shownEvent?.actions.orEmpty()
-    val miniPhotoWidthDp = if (callTiny && miniCallOptions?.showPhoto == true) {
+    val miniPhotoWidthDp = if (callTiny && miniCallOptions?.miniShowPhoto == true) {
         (collapsed.heightDp - 16).coerceAtLeast(24)
     } else 0
     val miniActionCount = when {
-        callTiny && callIncoming && miniCallOptions?.showActions == true ->
+        callTiny && callIncoming && miniCallOptions?.miniShowActions == true ->
             (if (miniCallActions.any { it.answer }) 1 else 0) +
                 (if (miniCallActions.any { it.destructive || !it.answer }) 1 else 0)
         callTiny && displayedCall?.outgoing == true && miniCallOptions?.showActions == true &&
@@ -403,7 +404,7 @@ internal fun DynamicIsland(
     } else 0
     val miniDurationWidthDp = if (
         callTiny && !callIncoming && displayedCall?.outgoing != true &&
-        miniCallOptions?.showDuration == true && miniDurationLabel != null
+        miniCallOptions?.miniShowDuration == true && miniDurationLabel != null
     ) {
         val textPx = 13f * densityContext.density
         val measuredPx = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
