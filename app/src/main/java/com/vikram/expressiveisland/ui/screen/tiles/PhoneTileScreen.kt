@@ -208,8 +208,9 @@ internal fun PhoneTileScreen(
 
         if (selectedPresentation == PhonePresentationTab.MINI && stateEnabled) {
             SectionLabel("Mini pill appearance")
-            SettingsToggleCard(
-                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                SettingsToggleCard(
+                    shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                 title = "Use real contact photo",
                 description = "Off shows an illustrated avatar in the same round contact slot.",
                 checked = miniShowPhoto,
@@ -218,21 +219,21 @@ internal fun PhoneTileScreen(
                     if (enabled && !contactsGranted) contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                 },
             )
-            SettingsToggleCard(
+                SettingsToggleCard(
                 shape = RoundedCornerShape(4.dp),
                 title = stringResource(R.string.phone_show_actions_title),
                 description = "Show compact call actions when the dialer provides them.",
                 checked = miniShowActions,
                 onCheckedChange = { viewModel.setPhoneMiniShowActions(callState, it) },
             )
-            if (selectedTab == PhoneSettingsTab.ONGOING) SettingsToggleCard(
+                if (selectedTab == PhoneSettingsTab.ONGOING) SettingsToggleCard(
                 shape = RoundedCornerShape(4.dp),
                 title = stringResource(R.string.phone_show_duration_title),
                 description = "Show the live call duration in the mini pill.",
                 checked = miniShowDuration,
                 onCheckedChange = { viewModel.setPhoneMiniShowDuration(callState, it) },
             )
-            MiniCallTapActionSetting(
+                MiniCallTapActionSetting(
                 shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
                 action = when (selectedTab) {
                     PhoneSettingsTab.INCOMING -> settings.incomingMiniTapAction
@@ -244,7 +245,8 @@ internal fun PhoneTileScreen(
                     PhoneSettingsTab.OUTGOING -> CallState.OUTGOING
                     PhoneSettingsTab.ONGOING -> CallState.ONGOING
                 }, it) },
-            )
+                )
+            }
         } else if (selectedPresentation == PhonePresentationTab.MINI) {
             Text("${selectedTab.label} calls are disabled.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
         }
