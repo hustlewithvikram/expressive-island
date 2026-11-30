@@ -2091,39 +2091,27 @@ class IslandOverlayController(private val context: Context) {
         }
     }
 
-    /** Whether the shown event is an incoming call rendered in the taller two-row layout. */
-    private fun isTwoRowCall(): Boolean {
-        val event = currentEvent.value ?: return false
-        val call = event.call ?: return false
-        val incoming = if (previewPinned && event.id == -1L) {
-            previewContent.detail.contains("Incoming", ignoreCase = true)
-        } else {
-            OnCallBus.state.value?.ongoing == false
-        }
-        return incoming && !isMiniCall(event) &&
-            call.incomingExpandedLayout && call.showActions && event.actions.isNotEmpty()
-    }
+    /** Incoming calls no longer use a third, intermediate layout while collapsed. */
+    private fun isTwoRowCall(): Boolean = false
 
-    /** Whether this event is configured as a compact pill for its current call phase. */
-    private fun isMiniCall(event: IslandEvent): Boolean {
-        val call = event.call ?: return false
-        val isPreview = previewPinned && event.id == -1L
-        val previewIncoming = isPreview && previewContent.detail.contains("Incoming", ignoreCase = true)
-        val previewOutgoing = isPreview && previewContent.detail.contains("Outgoing", ignoreCase = true)
-        val liveCall = OnCallBus.state.value
-        return when {
-            previewIncoming || (!isPreview && liveCall?.ongoing == false && liveCall?.outgoing != true) ->
-                call.incomingMiniCall
-            previewOutgoing || (!isPreview && liveCall?.outgoing == true) ->
-                call.outgoingMiniCall
-            else -> call.ongoingMiniCall
-        }
-    }
+    /** Every call collapses to the dedicated mini pill; expanded content is handled separately. */
+    private fun isMiniCall(event: IslandEvent): Boolean = event.call != null
 
     /** The extra height the expanded island claims for its bottom control row, mirroring the composable. */
     private fun expandedActionsBonusDp(): Int {
         val event = currentEvent.value
         if (event?.call != null) {
+            val incoming = if (previewPinned && event.id == -1L) {
+                previewContent.detail.contains("Incoming", ignoreCase = true)
+            } else {
+                OnCallBus.state.value?.ongoing == false &&
+                    OnCallBus.state.value?.outgoing != true
+            }
+            if (incoming) {
+                // Incoming expanded content has one dedicated Answer / Decline row, not the
+                // connected-call mute/speaker controls plus Hang up row.
+                return if (event.call.showActions && event.actions.isNotEmpty()) callIncomingExtraDp() else 0
+            }
             val hasHangUp = event.call.showActions &&
                 event.actions.any { it.destructive || !it.answer }
             return callExpandedExtraDp(hasHangUp)
