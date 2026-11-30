@@ -426,9 +426,9 @@ internal fun DynamicIsland(
     val miniCallNotchGapDp = if (displayedCall?.outgoing == true || previewOutgoing) notchWidthDp else notchWidthDp * 2
     val miniCallOptions = callUiOptions
     val miniCallActions = shownEvent?.actions.orEmpty()
-    val miniPhotoWidthDp = if (callTiny && miniCallOptions?.miniShowPhoto == true) {
-        (collapsed.heightDp - 16).coerceAtLeast(24)
-    } else 0
+    // Always reserve the caller avatar slot. The toggle switches real contact art for the
+    // illustrated fallback; it must never remove the circular identity marker itself.
+    val miniPhotoWidthDp = if (callTiny) (collapsed.heightDp - 16).coerceAtLeast(24) else 0
     val miniActionCount = when {
         callTiny && callIncoming && miniCallOptions?.miniShowActions == true ->
             (if (miniCallActions.any { it.answer }) 1 else 0) +
