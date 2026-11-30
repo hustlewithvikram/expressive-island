@@ -757,8 +757,8 @@ internal fun callIncomingExtraDp(): Int = CALL_INCOMING_BUTTON_DP + CALL_INCOMIN
 
 /** Extra space below the configured expanded shell for connected-call controls. */
 internal fun callExpandedExtraDp(showHangUp: Boolean): Int =
-    (CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_TOGGLE_DP +
-        if (showHangUp) CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_HANGUP_DP else 0) - 16
+    CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_TOGGLE_DP +
+        if (showHangUp) CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_HANGUP_DP else 0
 
 private const val CALL_EXPANDED_ROW_GAP_DP = 12
 private const val CALL_EXPANDED_TOGGLE_DP = 68
