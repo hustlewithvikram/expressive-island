@@ -494,6 +494,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setPhoneMiniShowActions(enabled: Boolean) = viewModelScope.launch { phoneTilePreferences.setMiniShowActions(enabled) }
     fun setPhoneMiniShowDuration(enabled: Boolean) = viewModelScope.launch { phoneTilePreferences.setMiniShowDuration(enabled) }
 
+    fun setPhoneDefaultCallUiExpanded(expanded: Boolean) = viewModelScope.launch {
+        phoneTilePreferences.setDefaultCallUiExpanded(expanded)
+    }
+
     fun setPhoneShowPhoto(enabled: Boolean) = viewModelScope.launch {
         phoneTilePreferences.setShowPhoto(enabled)
     }
