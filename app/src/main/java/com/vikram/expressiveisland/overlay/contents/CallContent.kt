@@ -389,6 +389,7 @@ fun CallExpandedContent(
             }
         }
 
+        if (call.showActions) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -453,6 +454,7 @@ fun CallExpandedContent(
                     onClick = onAddCall,
                 )
             }
+        }
         }
 
         if (call.showActions && hangUp != null) {
