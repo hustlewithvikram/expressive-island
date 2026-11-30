@@ -2040,7 +2040,7 @@ class IslandOverlayController(private val context: Context) {
                     // Match the pill's name-driven width so the trailing call button(s) stay tappable:
                     // one for a connected call's hang-up, two for a one-line incoming's decline + answer.
                     val trailingButtons = when {
-                        !(event.call.showActions && event.actions.isNotEmpty()) -> 0
+                        !(event.call.miniShowActions && event.actions.isNotEmpty()) -> 0
                         incoming -> 2
                         else -> 1
                     }
