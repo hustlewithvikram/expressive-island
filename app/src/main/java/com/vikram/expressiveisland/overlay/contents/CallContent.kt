@@ -182,7 +182,7 @@ fun CallSingleRowContent(
     incoming: Boolean,
     onAction: (IslandAction) -> Unit,
 ) {
-    val photo = onCall?.photo?.takeIf { call.showPhoto }
+    val photo = onCall?.photo?.takeIf { call.miniShowPhoto }
     // The decline / hang-up (destructive) action; fall back to the first action if the dialer flags none.
     val hangUp = event.actions.firstOrNull { it.destructive } ?: event.actions.firstOrNull { !it.answer }
     val answer = event.actions.firstOrNull { it.answer }
@@ -218,13 +218,13 @@ fun CallSingleRowContent(
                         )
                     }
             } else {
-                AnimatedVisibility(visible = call.showDuration) {
+                AnimatedVisibility(visible = call.miniShowDuration) {
                     CallStatus(onCall = onCall)
                 }
             }
             if (!incoming) TileTitle(title = event.label)
         }
-        if (call.showActions) {
+        if (call.miniShowActions) {
             if (incoming) {
                 if (answer != null) {
                     CallCircleButton(
@@ -507,11 +507,11 @@ fun MiniCallContent(
     incoming: Boolean,
     onAction: (IslandAction) -> Unit,
 ) {
-    val photo = onCall?.photo?.takeIf { call.showPhoto }
+    val photo = onCall?.photo?.takeIf { call.miniShowPhoto }
     val start = onCall?.startTimeMs
     var now by remember(start) { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(start, call.showDuration, incoming, onCall?.outgoing) {
-        if (start != null && call.showDuration && !incoming && onCall?.outgoing != true) {
+    LaunchedEffect(start, call.miniShowDuration, incoming, onCall?.outgoing) {
+        if (start != null && call.miniShowDuration && !incoming && onCall?.outgoing != true) {
             while (true) {
                 now = System.currentTimeMillis()
                 delay(1_000L)
@@ -526,12 +526,12 @@ fun MiniCallContent(
         if (hours > 0) "%02d:%02d:%02d".format(hours, minutes, seconds)
         else "%02d:%02d".format(minutes, seconds)
     } else null
-    val showDuration = call.showDuration && duration != null
+    val showDuration = call.miniShowDuration && duration != null
     val answer = event.actions.firstOrNull { it.answer }
     val hangUp = event.actions.firstOrNull { it.destructive }
         ?: event.actions.firstOrNull { !it.answer }
-    val showIncomingActions = incoming && call.showActions && (answer != null || hangUp != null)
-    val showOutgoingAction = !incoming && onCall?.outgoing == true && call.showActions && hangUp != null
+    val showIncomingActions = incoming && call.miniShowActions && (answer != null || hangUp != null)
+    val showOutgoingAction = !incoming && onCall?.outgoing == true && call.miniShowActions && hangUp != null
     val avatarSize = photoWidthDp.coerceAtMost((heightDp - 16).coerceAtLeast(24)).dp
 
     Row(
@@ -545,7 +545,7 @@ fun MiniCallContent(
                 modifier = Modifier.width(photoWidthDp.dp).fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                if (call.showPhoto) {
+                if (call.miniShowPhoto) {
                     if (photo != null) {
                         Image(
                             bitmap = photo,
