@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,6 +144,9 @@ internal fun PhoneTileScreen(
         CallState.ONGOING -> settings.ongoingShowDuration
     }
     val previewExpanded = selectedPresentation == PhonePresentationTab.EXPANDED
+    LaunchedEffect(selectedTab, defaultExpanded) {
+        selectedPresentation = if (defaultExpanded) PhonePresentationTab.EXPANDED else PhonePresentationTab.MINI
+    }
 
     IslandLivePreviewEffect(
         category = IslandPreviewCategory.PHONE_TILE,
