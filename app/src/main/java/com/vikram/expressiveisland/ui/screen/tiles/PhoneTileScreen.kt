@@ -7,13 +7,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -46,7 +52,7 @@ private enum class PhoneSettingsTab(val label: String) {
     INCOMING("Incoming"), OUTGOING("Outgoing"), ONGOING("Ongoing"),
 }
 
-private enum class PhonePresentationTab(val label: String) { MINI("Mini Call"), EXPANDED("Expanded Call") }
+private enum class PhonePresentationTab(val label: String) { MINI("Mini pill"), EXPANDED("Expanded") }
 
 /**
  * Phone tile editor. Each tab selects a real call state in the live island preview, while its
@@ -90,11 +96,6 @@ internal fun PhoneTileScreen(
         PhoneSettingsTab.OUTGOING -> settings.outgoingEnabled
         PhoneSettingsTab.ONGOING -> settings.ongoingEnabled
     }
-    val stateMiniCall = when (selectedTab) {
-        PhoneSettingsTab.INCOMING -> settings.incomingMiniCall
-        PhoneSettingsTab.OUTGOING -> settings.outgoingMiniCall
-        PhoneSettingsTab.ONGOING -> settings.ongoingMiniCall
-    }
     val previewExpanded = selectedPresentation == PhonePresentationTab.EXPANDED
 
     IslandLivePreviewEffect(
@@ -114,14 +115,7 @@ internal fun PhoneTileScreen(
     ) {
         // The call preview can be taller than the standard expanded island. Keep the first setting
         // below its full visual footprint so the preview never covers controls while scrolling.
-        IslandPreviewSpacer(
-            extraHeightDp = if (!stateEnabled) 0 else when {
-                selectedPresentation == PhonePresentationTab.MINI -> 76
-                selectedTab == PhoneSettingsTab.INCOMING && settings.expandedIncomingLayout -> 230
-                selectedTab == PhoneSettingsTab.ONGOING -> 270
-                else -> 150
-            },
-        )
+        IslandPreviewSpacer(extraHeightDp = 300, stableReservation = true)
 
         ExpressiveSegmentedRow(
             options = PhoneSettingsTab.entries.map { it.label },
@@ -149,6 +143,13 @@ internal fun PhoneTileScreen(
             }, it) },
         )
 
+        Spacer(Modifier.height(12.dp))
+        DefaultCallUiSetting(
+            expanded = settings.defaultCallUiExpanded,
+            onExpandedChange = viewModel::setPhoneDefaultCallUiExpanded,
+        )
+        Spacer(Modifier.height(8.dp))
+
         ExpressiveSegmentedRow(
             options = PhonePresentationTab.entries.map { it.label },
             selectedIndex = PhonePresentationTab.entries.indexOf(selectedPresentation),
@@ -160,11 +161,11 @@ internal fun PhoneTileScreen(
         )
 
         if (selectedPresentation == PhonePresentationTab.MINI && stateEnabled) {
-            SectionLabel("${selectedTab.label} · mini pill")
+            SectionLabel("Mini pill appearance")
             SettingsToggleCard(
                 shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                title = stringResource(R.string.phone_show_photo_title),
-                description = "Show the caller photo in the compact call pill.",
+                title = "Use real contact photo",
+                description = "Off shows an illustrated avatar in the same round contact slot.",
                 checked = settings.miniShowPhoto,
                 onCheckedChange = { enabled ->
                     viewModel.setPhoneMiniShowPhoto(enabled)
@@ -185,23 +186,7 @@ internal fun PhoneTileScreen(
                 checked = settings.miniShowDuration,
                 onCheckedChange = viewModel::setPhoneMiniShowDuration,
             )
-            val miniEnabled = when (selectedTab) {
-                PhoneSettingsTab.INCOMING -> settings.incomingMiniCall
-                PhoneSettingsTab.OUTGOING -> settings.outgoingMiniCall
-                PhoneSettingsTab.ONGOING -> settings.ongoingMiniCall
-            }
-            SettingsToggleCard(
-                shape = RoundedCornerShape(24.dp),
-                title = "Use mini call layout",
-                description = "Use the dedicated compact call pill for this call type.",
-                checked = miniEnabled,
-                onCheckedChange = { viewModel.setPhoneMiniCall(when (selectedTab) {
-                    PhoneSettingsTab.INCOMING -> CallState.INCOMING
-                    PhoneSettingsTab.OUTGOING -> CallState.OUTGOING
-                    PhoneSettingsTab.ONGOING -> CallState.ONGOING
-                }, it) },
-            )
-            if (miniEnabled) MiniCallTapActionSetting(
+            MiniCallTapActionSetting(
                 action = when (selectedTab) {
                     PhoneSettingsTab.INCOMING -> settings.incomingMiniTapAction
                     PhoneSettingsTab.OUTGOING -> settings.outgoingMiniTapAction
@@ -238,8 +223,8 @@ internal fun PhoneTileScreen(
                 if (settings.incomingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                    title = stringResource(R.string.phone_show_photo_title),
-                    description = "Show the caller's contact photo or the fallback avatar.",
+                    title = "Use real contact photo",
+                    description = "Off shows an illustrated avatar in the same round contact slot.",
                     checked = settings.showPhoto,
                     onCheckedChange = { enabled ->
                         viewModel.setPhoneShowPhoto(enabled)
@@ -254,13 +239,6 @@ internal fun PhoneTileScreen(
                     description = "Show Answer and Decline actions on the incoming call.",
                     checked = settings.showActions,
                     onCheckedChange = viewModel::setPhoneShowActions,
-                )
-                SettingsToggleCard(
-                    shape = RoundedCornerShape(4.dp),
-                    title = stringResource(R.string.phone_expanded_incoming_title),
-                    description = "Use the taller two-row layout with full-width Answer and Hang up buttons.",
-                    checked = settings.expandedIncomingLayout,
-                    onCheckedChange = viewModel::setPhoneExpandedIncomingLayout,
                 )
                 SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
@@ -311,8 +289,8 @@ internal fun PhoneTileScreen(
                 if (settings.outgoingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                    title = stringResource(R.string.phone_show_photo_title),
-                    description = "Keep the contact portrait visible while the call is dialing.",
+                    title = "Use real contact photo",
+                    description = "Off shows an illustrated avatar in the same round contact slot.",
                     checked = settings.showPhoto,
                     onCheckedChange = viewModel::setPhoneShowPhoto,
                 )
@@ -362,8 +340,8 @@ internal fun PhoneTileScreen(
                 if (settings.ongoingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-                    title = stringResource(R.string.phone_show_photo_title),
-                    description = "Show the contact portrait during the call.",
+                    title = "Use real contact photo",
+                    description = "Off shows an illustrated avatar in the same round contact slot.",
                     checked = settings.showPhoto,
                     onCheckedChange = viewModel::setPhoneShowPhoto,
                 )
@@ -389,7 +367,7 @@ internal fun PhoneTileScreen(
                     onCheckedChange = viewModel::setPhoneCollapseOnOutsideTouch,
                 )
 
-                if (!settings.ongoingMiniCall) SettingsToggleCard(
+                SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
                     title = "Contact photo background",
                     description = "Use the caller's photo behind the expanded call controls. This never affects the compact or mini pill.",
@@ -403,7 +381,7 @@ internal fun PhoneTileScreen(
                     checked = settings.expandedPhotoBlur,
                     onCheckedChange = viewModel::setPhoneExpandedPhotoBlur,
                 )
-                if (!settings.ongoingMiniCall && settings.expandedPhotoBackground && settings.expandedPhotoBlur) {
+                if (settings.expandedPhotoBackground && settings.expandedPhotoBlur) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             text = "Blur intensity · ${settings.expandedPhotoBlurRadius.toInt()} dp",
