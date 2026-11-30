@@ -319,6 +319,37 @@ internal fun DynamicIsland(
             shownEvent?.call?.outgoingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
         else -> shownEvent?.call?.ongoingMiniTapAction ?: MiniCallTapAction.EXPAND_ISLAND
     }
+    val callUiOptions = shownEvent?.call?.let { options ->
+        when {
+            callIncoming -> options.copy(
+                showPhoto = options.incomingShowPhoto,
+                showActions = options.incomingShowActions,
+                showDuration = options.incomingShowDuration,
+                miniShowPhoto = options.incomingMiniShowPhoto,
+                miniShowActions = options.incomingMiniShowActions,
+                miniShowDuration = options.incomingMiniShowDuration,
+                defaultExpanded = options.incomingDefaultExpanded,
+            )
+            displayedCall?.outgoing == true || previewOutgoing -> options.copy(
+                showPhoto = options.outgoingShowPhoto,
+                showActions = options.outgoingShowActions,
+                showDuration = options.outgoingShowDuration,
+                miniShowPhoto = options.outgoingMiniShowPhoto,
+                miniShowActions = options.outgoingMiniShowActions,
+                miniShowDuration = options.outgoingMiniShowDuration,
+                defaultExpanded = options.outgoingDefaultExpanded,
+            )
+            else -> options.copy(
+                showPhoto = options.ongoingShowPhoto,
+                showActions = options.ongoingShowActions,
+                showDuration = options.ongoingShowDuration,
+                miniShowPhoto = options.ongoingMiniShowPhoto,
+                miniShowActions = options.ongoingMiniShowActions,
+                miniShowDuration = options.ongoingMiniShowDuration,
+                defaultExpanded = options.ongoingDefaultExpanded,
+            )
+        }
+    }
     val dispatchCallAction: (IslandAction) -> Unit = { action ->
         if (shownEvent?.id == -1L) {
             when {
@@ -388,7 +419,7 @@ internal fun DynamicIsland(
     // Outgoing pills only need half the usual notch clearance: their single trailing action/duration
     // is narrower than the incoming answer + decline group.
     val miniCallNotchGapDp = if (displayedCall?.outgoing == true || previewOutgoing) notchWidthDp else notchWidthDp * 2
-    val miniCallOptions = shownEvent?.call
+    val miniCallOptions = callUiOptions
     val miniCallActions = shownEvent?.actions.orEmpty()
     val miniPhotoWidthDp = if (callTiny && miniCallOptions?.miniShowPhoto == true) {
         (collapsed.heightDp - 16).coerceAtLeast(24)
@@ -1153,7 +1184,8 @@ internal fun DynamicIsland(
                                     )
                                 }
                             } else {
-                                shownEvent?.let { e ->
+                                shownEvent?.let { originalEvent ->
+                                    val e = if (callUiOptions != null) originalEvent.copy(call = callUiOptions) else originalEvent
                                     if (e.call != null && callTiny) {
                                         MiniCallContent(
                                             event = e,
