@@ -101,7 +101,7 @@ fun IncomingCallExpandedContent(
                 start = CALL_INCOMING_SIDE_PAD_DP.dp,
                 end = CALL_INCOMING_SIDE_PAD_DP.dp,
                 top = CALL_INCOMING_TOP_PAD_DP.dp,
-                bottom = CALL_INCOMING_BOTTOM_PAD_DP.dp,
+                bottom = CALL_INCOMING_SIDE_PAD_DP.dp,
             ),
     ) {
         // Caller row — pinned just below the top camera clearance, so the single label (already the
