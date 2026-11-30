@@ -503,11 +503,10 @@ fun CallExpandedContent(
 
 
 /**
- * Fixed mini-call outer inset. The collapsed call pill is 48dp tall, so 9dp gives the
- * action buttons the same clearance on the right as their 30dp height leaves above/below.
+ * Shared mini-call edge inset for every compact call action layout.
  * Keep the width calculation in DynamicIsland tied to this constant.
  */
-internal const val MINI_CALL_EDGE_PADDING_DP = 9
+internal const val MINI_CALL_EDGE_PADDING_DP = 8
 
 /** Compact connected-call pill: caller portrait on the left and a live duration on the right. */
 @Composable
