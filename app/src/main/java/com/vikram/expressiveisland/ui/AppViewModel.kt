@@ -490,6 +490,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         musicTilePreferences.setShowControls(enabled)
     }
 
+    fun setPhoneMiniShowPhoto(enabled: Boolean) = viewModelScope.launch { phoneTilePreferences.setMiniShowPhoto(enabled) }
+    fun setPhoneMiniShowActions(enabled: Boolean) = viewModelScope.launch { phoneTilePreferences.setMiniShowActions(enabled) }
+    fun setPhoneMiniShowDuration(enabled: Boolean) = viewModelScope.launch { phoneTilePreferences.setMiniShowDuration(enabled) }
+
     fun setPhoneShowPhoto(enabled: Boolean) = viewModelScope.launch {
         phoneTilePreferences.setShowPhoto(enabled)
     }
