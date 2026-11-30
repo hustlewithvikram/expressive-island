@@ -176,7 +176,7 @@ internal fun PhoneTileScreen(
 
         Spacer(Modifier.height(8.dp))
         SettingsToggleCard(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
             title = "Enable ${selectedTab.label.lowercase()} calls",
             description = "Show or hide this call type in the island.",
             checked = stateEnabled,
@@ -189,6 +189,7 @@ internal fun PhoneTileScreen(
 
         Spacer(Modifier.height(12.dp))
         DefaultCallUiSetting(
+            shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
             expanded = defaultExpanded,
             onExpandedChange = { expanded ->
                 viewModel.setPhoneDefaultCallUiExpanded(callState, expanded)
@@ -219,8 +220,7 @@ internal fun PhoneTileScreen(
                 },
             )
             SettingsToggleCard(
-                shape = if (selectedTab == PhoneSettingsTab.ONGOING) RoundedCornerShape(4.dp)
-                    else RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
+                shape = RoundedCornerShape(4.dp),
                 title = stringResource(R.string.phone_show_actions_title),
                 description = "Show compact call actions when the dialer provides them.",
                 checked = miniShowActions,
@@ -234,6 +234,7 @@ internal fun PhoneTileScreen(
                 onCheckedChange = { viewModel.setPhoneMiniShowDuration(callState, it) },
             )
             MiniCallTapActionSetting(
+                shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
                 action = when (selectedTab) {
                     PhoneSettingsTab.INCOMING -> settings.incomingMiniTapAction
                     PhoneSettingsTab.OUTGOING -> settings.outgoingMiniTapAction
@@ -288,14 +289,14 @@ internal fun PhoneTileScreen(
                     onCheckedChange = { viewModel.setPhoneShowActions(callState, it) },
                 )
                 SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(4.dp),
                     title = "Collapse on outside touch",
                     description = "Tap anywhere outside the expanded call island to return it to the mini pill.",
                     checked = settings.collapseOnOutsideTouch,
                     onCheckedChange = viewModel::setPhoneCollapseOnOutsideTouch,
                 )
                 SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
                     title = stringResource(R.string.phone_button_labels_title),
                     description = "Show Answer and Hang up text beside their icons.",
                     checked = settings.showButtonLabels,
@@ -349,7 +350,7 @@ internal fun PhoneTileScreen(
                     onCheckedChange = { viewModel.setPhoneShowActions(callState, it) },
                 )
                 SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
                     title = "Collapse on outside touch",
                     description = "Tap anywhere outside the expanded call island to return it to the mini pill.",
                     checked = settings.collapseOnOutsideTouch,
@@ -415,14 +416,14 @@ internal fun PhoneTileScreen(
                 )
 
                 SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(4.dp),
                     title = "Contact photo background",
                     description = "Use the caller's photo behind the expanded call controls. This never affects the compact or mini pill.",
                     checked = settings.expandedPhotoBackground,
                     onCheckedChange = viewModel::setPhoneExpandedPhotoBackground,
                 )
                 SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
                     title = "Blur background",
                     description = "Soften the contact photo to keep call controls and text readable.",
                     checked = settings.expandedPhotoBlur,
