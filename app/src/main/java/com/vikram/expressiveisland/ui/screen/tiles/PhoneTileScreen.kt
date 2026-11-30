@@ -249,7 +249,7 @@ internal fun PhoneTileScreen(
             Text("${selectedTab.label} calls are disabled.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
         }
 
-        if (selectedPresentation == PhonePresentationTab.EXPANDED && stateEnabled && settings.showPhoto && !contactsGranted) {
+        if (selectedPresentation == PhonePresentationTab.EXPANDED && stateEnabled && expandedShowPhoto && !contactsGranted) {
             Text(
                 text = "The dialer's own caller image is used when available. Allow contact access to load saved contact photos when the dialer does not provide one.",
                 style = MaterialTheme.typography.bodySmall,
@@ -389,8 +389,8 @@ internal fun PhoneTileScreen(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     title = "Use real contact photo",
                     description = "Off shows an illustrated avatar in the same round contact slot.",
-                    checked = settings.showPhoto,
-                    onCheckedChange = viewModel::setPhoneShowPhoto,
+                    checked = expandedShowPhoto,
+                    onCheckedChange = { viewModel.setPhoneShowPhoto(callState, it) },
                 )
                 SettingsToggleCard(
                     shape = RoundedCornerShape(4.dp),
@@ -403,8 +403,8 @@ internal fun PhoneTileScreen(
                     shape = RoundedCornerShape(4.dp),
                     title = stringResource(R.string.phone_show_actions_title),
                     description = "Show the in-call controls and Hang up action.",
-                    checked = settings.showActions,
-                    onCheckedChange = viewModel::setPhoneShowActions,
+                    checked = expandedShowActions,
+                    onCheckedChange = { viewModel.setPhoneShowActions(callState, it) },
                 )
                 SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
@@ -506,53 +506,80 @@ private fun SectionLabel(label: String) {
 }
 
 
+private data class PhoneDialogOption(
+    val title: String,
+    val description: String,
+    val value: String,
+)
+
 @Composable
-private fun DefaultCallUiSetting(
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
+private fun PhoneDialogSelectorCard(
+    title: String,
+    description: String,
+    selectedLabel: String,
+    options: List<PhoneDialogOption>,
+    selectedValue: String,
+    onSelected: (String) -> Unit,
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-        Text(
-            text = "Default call UI",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        OutlinedButton(
-            onClick = { showDialog = true },
-            modifier = Modifier.fillMaxWidth(),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .clickable { showDialog = true }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            Text(if (expanded) "Expanded" else "Mini pill")
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(selectedLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.padding(horizontal = 4.dp))
+            Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Choose $title",
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("Default call UI") },
+            title = { Text(title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(
-                        onClick = {
-                            onExpandedChange(false)
-                            showDialog = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(if (!expanded) "✓  Mini pill" else "Mini pill")
-                    }
-                    TextButton(
-                        onClick = {
-                            onExpandedChange(true)
-                            showDialog = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(if (expanded) "✓  Expanded" else "Expanded")
+                    options.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    onSelected(option.value)
+                                    showDialog = false
+                                }
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(option.title, style = MaterialTheme.typography.bodyLarge)
+                                Text(option.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            androidx.compose.material3.RadioButton(
+                                selected = option.value == selectedValue,
+                                onClick = {
+                                    onSelected(option.value)
+                                    showDialog = false
+                                },
+                            )
+                        }
                     }
                 }
             },
@@ -564,71 +591,43 @@ private fun DefaultCallUiSetting(
 }
 
 @Composable
+private fun DefaultCallUiSetting(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+) {
+    PhoneDialogSelectorCard(
+        title = "Default call UI",
+        description = "Choose how this call type first appears.",
+        selectedLabel = if (expanded) "Expanded" else "Mini pill",
+        selectedValue = if (expanded) "expanded" else "mini",
+        onSelected = { onExpandedChange(it == "expanded") },
+        shape = shape,
+        options = listOf(
+            PhoneDialogOption("Mini pill", "Start as a compact pill around the camera cutout.", "mini"),
+            PhoneDialogOption("Expanded", "Start with the full call controls visible.", "expanded"),
+        ),
+    )
+}
+
+@Composable
 private fun MiniCallTapActionSetting(
     action: MiniCallTapAction,
     onAction: (MiniCallTapAction) -> Unit,
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
 ) {
-    var showDialog by remember { mutableStateOf(false) }
-    val selectedLabel = when (action) {
-        MiniCallTapAction.EXPAND_ISLAND -> "Expand island"
-        MiniCallTapAction.OPEN_DIALER -> "Open dialer"
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            text = "When the mini pill is tapped",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        OutlinedButton(
-            onClick = { showDialog = true },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(selectedLabel)
-        }
-        Text(
-            text = if (action == MiniCallTapAction.EXPAND_ISLAND) {
-                "Expand the island to show call controls."
-            } else {
-                "Open the dialer's full call screen."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text("When the mini pill is tapped") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(
-                        onClick = {
-                            onAction(MiniCallTapAction.EXPAND_ISLAND)
-                            showDialog = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(if (action == MiniCallTapAction.EXPAND_ISLAND) "✓  Expand island" else "Expand island")
-                    }
-                    TextButton(
-                        onClick = {
-                            onAction(MiniCallTapAction.OPEN_DIALER)
-                            showDialog = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(if (action == MiniCallTapAction.OPEN_DIALER) "✓  Open dialer" else "Open dialer")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showDialog = false }) { Text("Close") }
-            },
-        )
-    }
+    PhoneDialogSelectorCard(
+        title = "When the mini pill is tapped",
+        description = "Choose what a tap on the compact call pill does.",
+        selectedLabel = if (action == MiniCallTapAction.EXPAND_ISLAND) "Expand island" else "Open dialer",
+        selectedValue = action.name,
+        onSelected = {
+            onAction(runCatching { MiniCallTapAction.valueOf(it) }.getOrDefault(MiniCallTapAction.EXPAND_ISLAND))
+        },
+        shape = shape,
+        options = listOf(
+            PhoneDialogOption("Expand island", "Show the expanded call controls.", MiniCallTapAction.EXPAND_ISLAND.name),
+            PhoneDialogOption("Open dialer", "Open the dialer's full call screen.", MiniCallTapAction.OPEN_DIALER.name),
+        ),
+    )
 }
