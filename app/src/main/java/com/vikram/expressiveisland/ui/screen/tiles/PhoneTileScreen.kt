@@ -278,6 +278,7 @@ internal fun PhoneTileScreen(
         if (selectedPresentation == PhonePresentationTab.EXPANDED) when (selectedTab) {
             PhoneSettingsTab.INCOMING -> {
                 SectionLabel("Incoming call")
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 if (settings.incomingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
@@ -305,6 +306,8 @@ internal fun PhoneTileScreen(
                     checked = settings.showButtonLabels,
                     onCheckedChange = viewModel::setPhoneShowButtonLabels,
                 )
+
+                }
 
                 SectionLabel("Incoming button colours")
                 ColorPickerCard(
@@ -337,6 +340,7 @@ internal fun PhoneTileScreen(
 
             PhoneSettingsTab.OUTGOING -> {
                 SectionLabel("Outgoing call")
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 if (settings.outgoingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
@@ -352,6 +356,8 @@ internal fun PhoneTileScreen(
                     checked = expandedShowActions,
                     onCheckedChange = { viewModel.setPhoneShowActions(callState, it) },
                 )
+                }
+
                 SectionLabel("Outgoing action colour")
                 ColorPickerCard(
                     label = stringResource(R.string.phone_other_color_label),
@@ -381,6 +387,7 @@ internal fun PhoneTileScreen(
 
             PhoneSettingsTab.ONGOING -> {
                 SectionLabel("Ongoing call")
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 if (settings.ongoingEnabled) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
@@ -432,6 +439,8 @@ internal fun PhoneTileScreen(
                         )
                     }
                 }
+                }
+
                 SectionLabel("In-call button colours")
                 ColorPickerCard(
                     label = stringResource(R.string.phone_other_color_label),
