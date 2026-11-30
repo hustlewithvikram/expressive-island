@@ -119,8 +119,6 @@ internal fun PhoneTileScreen(
             options = PhoneSettingsTab.entries.map { it.label },
             selectedIndex = PhoneSettingsTab.entries.indexOf(selectedTab),
             onSelect = {
-                // Collapse the previous preview before changing its event geometry. This prevents
-                // a stale expanded touch region from covering the newly selected settings tab.
                 selectedTab = PhoneSettingsTab.entries[it]
             },
             modifier = Modifier
