@@ -152,7 +152,11 @@ internal object PreviewRenderer {
                 miniShowPhoto = phoneSettings.miniShowPhoto,
                 miniShowActions = phoneSettings.miniShowActions,
                 miniShowDuration = phoneSettings.miniShowDuration,
-                defaultExpanded = phoneSettings.defaultCallUiExpanded,
+                defaultExpanded = when {
+                    content.detail.contains("Incoming", ignoreCase = true) -> phoneSettings.incomingDefaultCallUiExpanded
+                    content.detail.contains("Outgoing", ignoreCase = true) -> phoneSettings.outgoingDefaultCallUiExpanded
+                    else -> phoneSettings.ongoingDefaultCallUiExpanded
+                },
                 incomingDefaultExpanded = phoneSettings.incomingDefaultCallUiExpanded,
                 incomingShowPhoto = phoneSettings.incomingShowPhoto,
                 incomingShowActions = phoneSettings.incomingShowActions,
