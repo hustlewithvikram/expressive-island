@@ -172,7 +172,7 @@ internal object PreviewRenderer {
                 expandedPhotoBlurRadius = phoneSettings.expandedPhotoBlurRadius,
                 previewOutgoing = content.detail.contains("Outgoing", ignoreCase = true),
                 previewOngoing = content.detail.contains("Ongoing", ignoreCase = true),
-                previewPhoto = if (phoneSettings.showPhoto || phoneSettings.expandedPhotoBackground) createPreviewContactPhoto() else null,
+                previewPhoto = if (phoneSettings.showPhoto || phoneSettings.miniShowPhoto || phoneSettings.expandedPhotoBackground) createPreviewContactPhoto() else null,
             ) else null,
             timer = if (category == IslandPreviewCategory.TIMER_TILE) TimerTileOptions(
                 showActions = timerSettings.showActions,
