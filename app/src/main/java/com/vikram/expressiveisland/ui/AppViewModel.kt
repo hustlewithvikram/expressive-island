@@ -498,6 +498,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         phoneTilePreferences.setDefaultCallUiExpanded(state, expanded)
     }
 
+    fun setPhoneShowPhoto(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingShowPhoto(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingShowPhoto(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingShowPhoto(enabled)
+        }
+    }
+    fun setPhoneShowActions(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingShowActions(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingShowActions(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingShowActions(enabled)
+        }
+    }
+    fun setPhoneShowDuration(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingShowDuration(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingShowDuration(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingShowDuration(enabled)
+        }
+    }
+    fun setPhoneMiniShowPhoto(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingMiniShowPhoto(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingMiniShowPhoto(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingMiniShowPhoto(enabled)
+        }
+    }
+    fun setPhoneMiniShowActions(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingMiniShowActions(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingMiniShowActions(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingMiniShowActions(enabled)
+        }
+    }
+    fun setPhoneMiniShowDuration(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingMiniShowDuration(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingMiniShowDuration(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingMiniShowDuration(enabled)
+        }
+    }
+
     fun setPhoneShowPhoto(enabled: Boolean) = viewModelScope.launch {
         phoneTilePreferences.setShowPhoto(enabled)
     }
