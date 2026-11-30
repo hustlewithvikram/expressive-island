@@ -376,14 +376,15 @@ internal fun DynamicIsland(
     val isAssistantNormalOnly =
         shownEvent?.assistant != null && !shownEvent.assistant.displayAnswerInCutout
     // Ringing calls are normally pill-only, but mini-call mode can expand into the answer/decline UI.
-    val isNormalOnly = isAssistantNormalOnly || shownEvent?.normalOnly == true
+    // Call tiles own their mini/expanded transition; generic notification normal-only rules must not lock them collapsed.
+    val isNormalOnly = isAssistantNormalOnly || (!isCall && shownEvent?.normalOnly == true)
     val centerExpanded = emptyPill && cameraHoleQuickActions && tapExpanded
 
     // Phone mini-call previews remain interactive even though the preview host normally pins
     // their initial collapsed geometry. Other settings previews stay locked as before.
     val interactiveMiniCallPreview = shownEvent?.id == -1L && isCall && miniCallEnabled
     val isExpanded = when {
-        forcedExpanded == false && !interactiveMiniCallPreview && !(shownEvent?.id == -1L && previewCallConnected) -> false
+        forcedExpanded == false && !isCall && !interactiveMiniCallPreview && !(shownEvent?.id == -1L && previewCallConnected) -> false
         emptyPill && !mediaActive -> centerExpanded
         isNormalOnly -> false
         shownEvent?.id == -1L && previewCallConnected -> tapExpanded
