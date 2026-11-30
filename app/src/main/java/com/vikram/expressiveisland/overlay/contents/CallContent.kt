@@ -496,6 +496,13 @@ fun CallExpandedContent(
 }
 
 
+/**
+ * Fixed mini-call outer inset. The collapsed call pill is 48dp tall, so 9dp gives the
+ * action buttons the same clearance on the right as their 30dp height leaves above/below.
+ * Keep the width calculation in DynamicIsland tied to this constant.
+ */
+internal const val MINI_CALL_EDGE_PADDING_DP = 9
+
 /** Compact connected-call pill: caller portrait on the left and a live duration on the right. */
 @Composable
 fun MiniCallContent(
@@ -537,7 +544,7 @@ fun MiniCallContent(
     val avatarSize = photoWidthDp.coerceAtMost((heightDp - 16).coerceAtLeast(24)).dp
 
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = MINI_CALL_EDGE_PADDING_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (photoWidthDp > 0 || trailingWidthDp > 0) {
