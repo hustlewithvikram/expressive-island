@@ -273,8 +273,10 @@ internal fun DynamicIsland(
         mutableStateOf(initialExpandedState)
     }
 
-    LaunchedEffect(cameraHoleQuickActions) {
-        tapExpanded = cameraHoleQuickActions
+    LaunchedEffect(cameraHoleQuickActions, expansionKey) {
+        // Camera-hole quick actions only own the empty island. Never let their initial false
+        // value overwrite a phone call's configured default expanded presentation.
+        if (shownEvent?.call == null) tapExpanded = cameraHoleQuickActions
     }
 
     var centerInteraction by remember { mutableIntStateOf(0) }
