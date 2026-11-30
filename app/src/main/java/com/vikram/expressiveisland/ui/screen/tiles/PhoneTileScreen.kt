@@ -460,40 +460,128 @@ private fun SectionLabel(label: String) {
 
 
 @Composable
+private fun DefaultCallUiSetting(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = "Default call UI",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        OutlinedButton(
+            onClick = { showDialog = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (expanded) "Expanded" else "Mini pill")
+        }
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("Default call UI") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            onExpandedChange(false)
+                            showDialog = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (!expanded) "✓  Mini pill" else "Mini pill")
+                    }
+                    TextButton(
+                        onClick = {
+                            onExpandedChange(true)
+                            showDialog = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (expanded) "✓  Expanded" else "Expanded")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) { Text("Close") }
+            },
+        )
+    }
+}
+
+@Composable
 private fun MiniCallTapActionSetting(
     action: MiniCallTapAction,
     onAction: (MiniCallTapAction) -> Unit,
 ) {
+    var showDialog by remember { mutableStateOf(false) }
+    val selectedLabel = when (action) {
+        MiniCallTapAction.EXPAND_ISLAND -> "Expand island"
+        MiniCallTapAction.OPEN_DIALER -> "Open dialer"
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = "When the mini pill is tapped",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        ExpressiveSegmentedRow(
-            options = listOf("Expand island", "Open dialer"),
-            selectedIndex = if (action == MiniCallTapAction.EXPAND_ISLAND) 0 else 1,
-            onSelect = {
-                onAction(
-                    if (it == 0) MiniCallTapAction.EXPAND_ISLAND
-                    else MiniCallTapAction.OPEN_DIALER,
-                )
-            },
+        OutlinedButton(
+            onClick = { showDialog = true },
             modifier = Modifier.fillMaxWidth(),
-        )
+        ) {
+            Text(selectedLabel)
+        }
         Text(
             text = if (action == MiniCallTapAction.EXPAND_ISLAND) {
-                "Show the expanded island with call controls and actions."
+                "Expand the island to show call controls."
             } else {
-                "Open the dialer's full call screen directly."
+                "Open the dialer's full call screen."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("When the mini pill is tapped") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            onAction(MiniCallTapAction.EXPAND_ISLAND)
+                            showDialog = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (action == MiniCallTapAction.EXPAND_ISLAND) "✓  Expand island" else "Expand island")
+                    }
+                    TextButton(
+                        onClick = {
+                            onAction(MiniCallTapAction.OPEN_DIALER)
+                            showDialog = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (action == MiniCallTapAction.OPEN_DIALER) "✓  Open dialer" else "Open dialer")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) { Text("Close") }
+            },
         )
     }
 }
