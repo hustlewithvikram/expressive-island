@@ -80,6 +80,7 @@ import com.vikram.expressiveisland.overlay.contents.CallExpandedContent
 import com.vikram.expressiveisland.overlay.contents.IncomingCallExpandedContent
 import com.vikram.expressiveisland.overlay.contents.CallNormalContent
 import com.vikram.expressiveisland.overlay.contents.MiniCallContent
+import com.vikram.expressiveisland.overlay.contents.MINI_CALL_EDGE_PADDING_DP
 import com.vikram.expressiveisland.overlay.contents.CenterContent
 import com.vikram.expressiveisland.overlay.contents.CollapsedContent
 import com.vikram.expressiveisland.overlay.contents.SatelliteActivityRing
@@ -455,7 +456,7 @@ internal fun DynamicIsland(
     val miniTrailingWidthDp = maxOf(miniActionsWidthDp, miniDurationWidthDp)
     val miniCallWidthPercent = if (callTiny) {
         val contentWidthDp = if (miniPhotoWidthDp > 0 || miniTrailingWidthDp > 0) {
-            16 + miniPhotoWidthDp + miniCallNotchGapDp + miniTrailingWidthDp
+            MINI_CALL_EDGE_PADDING_DP * 2 + miniPhotoWidthDp + miniCallNotchGapDp + miniTrailingWidthDp
         } else 30
         ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
     } else collapsed.widthPercent
