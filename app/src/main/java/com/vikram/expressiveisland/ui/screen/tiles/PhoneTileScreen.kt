@@ -282,8 +282,8 @@ internal fun PhoneTileScreen(
         if (selectedPresentation == PhonePresentationTab.EXPANDED) when (selectedTab) {
             PhoneSettingsTab.INCOMING -> {
                 SectionLabel("Incoming call")
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 if (settings.incomingEnabled) {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     title = "Use real contact photo",
@@ -344,8 +344,8 @@ internal fun PhoneTileScreen(
 
             PhoneSettingsTab.OUTGOING -> {
                 SectionLabel("Outgoing call")
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 if (settings.outgoingEnabled) {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     title = "Use real contact photo",
@@ -391,8 +391,8 @@ internal fun PhoneTileScreen(
 
             PhoneSettingsTab.ONGOING -> {
                 SectionLabel("Ongoing call")
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 if (settings.ongoingEnabled) {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 SettingsToggleCard(
                     shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                     title = "Use real contact photo",
