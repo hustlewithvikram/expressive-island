@@ -230,6 +230,8 @@ class IslandOverlayController(private val context: Context) {
     // never extend to the configured maximum when the actual chat is shorter.
     private var assistantContentHeightEventId: Long? = null
     private var assistantContentHeightDp: Int = 0
+    private var callContentHeightEventId: Long? = null
+    private var callContentHeightDp: Int = 0
 
     // One visible satellite plus a queue for other active persistent tiles.
     private val satelliteEvent = MutableStateFlow<IslandEvent?>(null)
@@ -1011,6 +1013,15 @@ class IslandOverlayController(private val context: Context) {
                             if (isNewEvent || heightDp > assistantContentHeightDp) {
                                 assistantContentHeightEventId = eventId
                                 assistantContentHeightDp = heightDp
+                                if (expanded && currentEvent.value?.id == eventId) syncWindowSize()
+                            }
+                        },
+                        onCallContentHeightChanged = { eventId, heightDp ->
+                            if (heightDp > 0 &&
+                                (callContentHeightEventId != eventId || callContentHeightDp != heightDp)
+                            ) {
+                                callContentHeightEventId = eventId
+                                callContentHeightDp = heightDp
                                 if (expanded && currentEvent.value?.id == eventId) syncWindowSize()
                             }
                         },
@@ -2067,6 +2078,9 @@ class IslandOverlayController(private val context: Context) {
      */
     private fun currentHeightBonusDp(expanded: Boolean): Int {
         val event = currentEvent.value
+        if (expanded && event?.call != null && callContentHeightEventId == event.id && callContentHeightDp > 0) {
+            return (callContentHeightDp - layoutState.value.expanded.heightDp).coerceAtLeast(0)
+        }
         if (expanded && event?.assistant != null && event.assistant.displayAnswerInCutout) {
             val maxCutoutDp = (displayHeightDp * event.assistant.maxCutoutHeightPercent / 100)
             // Start with the configured maximum so Compose can measure the full chat content;
