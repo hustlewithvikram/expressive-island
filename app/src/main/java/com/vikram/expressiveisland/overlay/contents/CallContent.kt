@@ -358,7 +358,7 @@ fun CallExpandedContent(
                     start = 20.dp,
                     end = 20.dp,
                     top = CALL_EXPANDED_TOP_PAD_DP.dp,
-                    bottom = 12.dp,
+                    bottom = 20.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(CALL_EXPANDED_ROW_GAP_DP.dp),
         ) {
@@ -373,18 +373,7 @@ fun CallExpandedContent(
                 IconBadge(event = event, badgeSize = 56.dp, iconSize = 26.dp)
             }
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        TileTitle(title = event.label)
-                    }
-                    if (call.showDuration) {
-                        Spacer(modifier = Modifier.width(10.dp))
-                        CallStatus(onCall = onCall)
-                    }
-                }
+                TileTitle(title = event.label)
                 onCall?.callerNumber
                     ?.takeIf { it.isNotBlank() && it != event.label }
                     ?.let { number ->
@@ -396,6 +385,9 @@ fun CallExpandedContent(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                if (call.showDuration) {
+                    CallStatus(onCall = onCall)
+                }
             }
         }
 
@@ -765,8 +757,8 @@ internal fun callIncomingExtraDp(): Int = CALL_INCOMING_BUTTON_DP + CALL_INCOMIN
 
 /** Extra space below the configured expanded shell for connected-call controls. */
 internal fun callExpandedExtraDp(showHangUp: Boolean): Int =
-    CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_TOGGLE_DP +
-        if (showHangUp) CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_HANGUP_DP else 0
+    (CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_TOGGLE_DP +
+        if (showHangUp) CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_HANGUP_DP else 0) - 16
 
 private const val CALL_EXPANDED_ROW_GAP_DP = 12
 private const val CALL_EXPANDED_TOGGLE_DP = 68
