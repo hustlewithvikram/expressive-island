@@ -367,7 +367,6 @@ fun CallExpandedContent(
                 .padding(
                     start = 20.dp,
                     end = 20.dp,
-                    top = CALL_EXPANDED_TOP_PAD_DP.dp,
                     bottom = 20.dp,
                 )
                 .onSizeChanged { size ->
@@ -375,6 +374,7 @@ fun CallExpandedContent(
                 },
             verticalArrangement = Arrangement.spacedBy(CALL_EXPANDED_ROW_GAP_DP.dp),
         ) {
+        Spacer(modifier = Modifier.height(CALL_EXPANDED_TOP_PAD_DP.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
