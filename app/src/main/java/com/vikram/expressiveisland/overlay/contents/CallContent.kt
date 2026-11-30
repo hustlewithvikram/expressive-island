@@ -358,7 +358,7 @@ fun CallExpandedContent(
                     start = 20.dp,
                     end = 20.dp,
                     top = CALL_EXPANDED_TOP_PAD_DP.dp,
-                    bottom = 20.dp,
+                    bottom = 12.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(CALL_EXPANDED_ROW_GAP_DP.dp),
         ) {
@@ -373,7 +373,16 @@ fun CallExpandedContent(
                 IconBadge(event = event, badgeSize = 56.dp, iconSize = 26.dp)
             }
             Column(modifier = Modifier.weight(1f)) {
-                TileTitle(title = event.label)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TileTitle(title = event.label, modifier = Modifier.weight(1f))
+                    if (call.showDuration) {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        CallStatus(onCall = onCall)
+                    }
+                }
                 onCall?.callerNumber
                     ?.takeIf { it.isNotBlank() && it != event.label }
                     ?.let { number ->
@@ -385,25 +394,18 @@ fun CallExpandedContent(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                if (call.showDuration) CallStatus(onCall = onCall)
             }
         }
 
         if (call.showActions) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (onCall?.outgoing == true) {
-                CallControlButton(
-                    icon = Icons.Rounded.PersonAdd,
-                    label = "Add call",
-                    active = false,
-                    activeColor = activeFill,
-                    modifier = Modifier.weight(1f),
-                    onClick = onAddCall,
-                )
-            } else {
+            val holdAction = event.actions.firstOrNull {
+                it.label.contains("hold", ignoreCase = true) ||
+                    it.label.contains("resume", ignoreCase = true)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 CallControlButton(
                     icon = if (muted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
                     label = "Mute",
@@ -426,35 +428,37 @@ fun CallExpandedContent(
                         else CallAudioBus.toggleSpeaker(context)
                     },
                 )
-                val holdAction = event.actions.firstOrNull {
-                    it.label.contains("hold", ignoreCase = true) ||
-                        it.label.contains("resume", ignoreCase = true)
-                }
-                if (holdAction != null || isPreview) {
-                    CallControlButton(
-                        icon = if (previewHeld || holdAction?.label?.contains("resume", true) == true) {
-                            Icons.Rounded.PlayArrow
-                        } else Icons.Rounded.Pause,
-                        label = if (previewHeld || holdAction?.label?.contains("resume", true) == true) "Resume" else "Hold",
-                        active = previewHeld || holdAction?.label?.contains("resume", true) == true,
-                        activeColor = activeFill,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (isPreview) previewHeld = !previewHeld
-                            else holdAction?.let(onAction)
-                        },
-                    )
-                }
                 CallControlButton(
-                    icon = Icons.Rounded.Call,
+                    icon = Icons.Rounded.PersonAdd,
                     label = "Add call",
                     active = false,
                     activeColor = activeFill,
                     modifier = Modifier.weight(1f),
                     onClick = onAddCall,
                 )
+                CallControlButton(
+                    icon = if (holdAction != null && holdAction.label.contains("resume", true)) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    label = if (holdAction != null) {
+                        if (holdAction.label.contains("resume", true)) "Resume" else "Hold"
+                    } else "Open",
+                    active = holdAction != null && holdAction.label.contains("resume", true),
+                    activeColor = activeFill,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (isPreview) {
+                            previewHeld = !previewHeld
+                        } else if (holdAction != null) {
+                            onAction(holdAction)
+                        } else {
+                            try {
+                                event.contentIntent?.send()
+                            } catch (_: android.app.PendingIntent.CanceledException) {
+                                // The dialer's activity may no longer be available.
+                            }
+                        }
+                    },
+                )
             }
-        }
         }
 
         if (call.showActions && hangUp != null) {
