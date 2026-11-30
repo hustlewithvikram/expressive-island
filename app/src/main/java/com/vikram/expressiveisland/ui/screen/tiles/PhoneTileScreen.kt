@@ -142,7 +142,10 @@ internal fun PhoneTileScreen(
         Spacer(Modifier.height(12.dp))
         DefaultCallUiSetting(
             expanded = settings.defaultCallUiExpanded,
-            onExpandedChange = viewModel::setPhoneDefaultCallUiExpanded,
+            onExpandedChange = { expanded ->
+                viewModel.setPhoneDefaultCallUiExpanded(expanded)
+                selectedPresentation = if (expanded) PhonePresentationTab.EXPANDED else PhonePresentationTab.MINI
+            },
         )
         Spacer(Modifier.height(8.dp))
 
