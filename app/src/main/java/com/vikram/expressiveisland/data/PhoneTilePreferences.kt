@@ -40,6 +40,9 @@ data class PhoneTileSettings(
     val miniShowDuration: Boolean = DEFAULT_SHOW_DURATION,
     /** Initial presentation for every new call; users can still expand/collapse each call. */
     val defaultCallUiExpanded: Boolean = DEFAULT_CALL_UI_EXPANDED,
+    val incomingDefaultCallUiExpanded: Boolean = DEFAULT_CALL_UI_EXPANDED,
+    val outgoingDefaultCallUiExpanded: Boolean = DEFAULT_CALL_UI_EXPANDED,
+    val ongoingDefaultCallUiExpanded: Boolean = DEFAULT_CALL_UI_EXPANDED,
     /** Show text labels beside the incoming call's wide Answer / Decline icons. */
     val showButtonLabels: Boolean = DEFAULT_SHOW_BUTTON_LABELS,
     /**
@@ -125,6 +128,9 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             miniShowActions = prefs[MINI_SHOW_ACTIONS] ?: prefs[SHOW_ACTIONS] ?: PhoneTileSettings.DEFAULT_SHOW_ACTIONS,
             miniShowDuration = prefs[MINI_SHOW_DURATION] ?: prefs[SHOW_DURATION] ?: PhoneTileSettings.DEFAULT_SHOW_DURATION,
             defaultCallUiExpanded = prefs[DEFAULT_CALL_UI_EXPANDED] ?: PhoneTileSettings.DEFAULT_CALL_UI_EXPANDED,
+            incomingDefaultCallUiExpanded = prefs[INCOMING_DEFAULT_CALL_UI_EXPANDED] ?: prefs[DEFAULT_CALL_UI_EXPANDED] ?: PhoneTileSettings.DEFAULT_CALL_UI_EXPANDED,
+            outgoingDefaultCallUiExpanded = prefs[OUTGOING_DEFAULT_CALL_UI_EXPANDED] ?: prefs[DEFAULT_CALL_UI_EXPANDED] ?: PhoneTileSettings.DEFAULT_CALL_UI_EXPANDED,
+            ongoingDefaultCallUiExpanded = prefs[ONGOING_DEFAULT_CALL_UI_EXPANDED] ?: prefs[DEFAULT_CALL_UI_EXPANDED] ?: PhoneTileSettings.DEFAULT_CALL_UI_EXPANDED,
             showButtonLabels = prefs[SHOW_BUTTON_LABELS] ?: PhoneTileSettings.DEFAULT_SHOW_BUTTON_LABELS,
             expandedIncomingLayout = prefs[EXPANDED_INCOMING] ?: PhoneTileSettings.DEFAULT_EXPANDED_INCOMING,
             incomingMiniCall = prefs[INCOMING_MINI_CALL]
@@ -176,6 +182,9 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             put("miniShowActions", s.miniShowActions)
             put("miniShowDuration", s.miniShowDuration)
             put("defaultCallUiExpanded", s.defaultCallUiExpanded)
+            put("incomingDefaultCallUiExpanded", s.incomingDefaultCallUiExpanded)
+            put("outgoingDefaultCallUiExpanded", s.outgoingDefaultCallUiExpanded)
+            put("ongoingDefaultCallUiExpanded", s.ongoingDefaultCallUiExpanded)
             put("showButtonLabels", s.showButtonLabels)
             put("expandedIncomingLayout", s.expandedIncomingLayout)
             put("miniCall", s.miniCall)
@@ -215,6 +224,12 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
             if (obj.has("miniShowDuration")) it[MINI_SHOW_DURATION] = obj.getBoolean("miniShowDuration")
             else if (obj.has("showDuration")) it[MINI_SHOW_DURATION] = obj.getBoolean("showDuration")
             if (obj.has("defaultCallUiExpanded")) it[DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("defaultCallUiExpanded")
+            if (obj.has("incomingDefaultCallUiExpanded")) it[INCOMING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("incomingDefaultCallUiExpanded")
+            else if (obj.has("defaultCallUiExpanded")) it[INCOMING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("defaultCallUiExpanded")
+            if (obj.has("outgoingDefaultCallUiExpanded")) it[OUTGOING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("outgoingDefaultCallUiExpanded")
+            else if (obj.has("defaultCallUiExpanded")) it[OUTGOING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("defaultCallUiExpanded")
+            if (obj.has("ongoingDefaultCallUiExpanded")) it[ONGOING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("ongoingDefaultCallUiExpanded")
+            else if (obj.has("defaultCallUiExpanded")) it[ONGOING_DEFAULT_CALL_UI_EXPANDED] = obj.getBoolean("defaultCallUiExpanded")
             if (obj.has("showButtonLabels")) it[SHOW_BUTTON_LABELS] = obj.getBoolean("showButtonLabels")
             if (obj.has("expandedIncomingLayout")) it[EXPANDED_INCOMING] = obj.getBoolean("expandedIncomingLayout")
             // Older backups had one shared miniCall flag. Preserve it for all states unless
@@ -276,8 +291,12 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
     suspend fun setMiniShowActions(enabled: Boolean) = context.phoneTileDataStore.edit { it[MINI_SHOW_ACTIONS] = enabled }
     suspend fun setMiniShowDuration(enabled: Boolean) = context.phoneTileDataStore.edit { it[MINI_SHOW_DURATION] = enabled }
 
-    suspend fun setDefaultCallUiExpanded(expanded: Boolean) = context.phoneTileDataStore.edit {
-        it[DEFAULT_CALL_UI_EXPANDED] = expanded
+    suspend fun setDefaultCallUiExpanded(state: CallState, expanded: Boolean) = context.phoneTileDataStore.edit {
+        it[when (state) {
+            CallState.INCOMING -> INCOMING_DEFAULT_CALL_UI_EXPANDED
+            CallState.OUTGOING -> OUTGOING_DEFAULT_CALL_UI_EXPANDED
+            CallState.ONGOING -> ONGOING_DEFAULT_CALL_UI_EXPANDED
+        }] = expanded
     }
 
     suspend fun setShowDuration(enabled: Boolean) = context.phoneTileDataStore.edit {
@@ -378,6 +397,9 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
         val MINI_SHOW_ACTIONS = booleanPreferencesKey("mini_show_actions")
         val MINI_SHOW_DURATION = booleanPreferencesKey("mini_show_duration")
         val DEFAULT_CALL_UI_EXPANDED = booleanPreferencesKey("default_call_ui_expanded")
+        val INCOMING_DEFAULT_CALL_UI_EXPANDED = booleanPreferencesKey("incoming_default_call_ui_expanded")
+        val OUTGOING_DEFAULT_CALL_UI_EXPANDED = booleanPreferencesKey("outgoing_default_call_ui_expanded")
+        val ONGOING_DEFAULT_CALL_UI_EXPANDED = booleanPreferencesKey("ongoing_default_call_ui_expanded")
         val SHOW_DURATION = booleanPreferencesKey("show_duration")
         val SHOW_ACTIONS = booleanPreferencesKey("show_actions")
         val SHOW_BUTTON_LABELS = booleanPreferencesKey("show_button_labels")
