@@ -712,7 +712,7 @@ private fun CallControlButton(
     }
 }
 
-private const val CALL_EXPANDED_TOP_PAD_DP = 8
+private const val CALL_EXPANDED_TOP_PAD_DP = 38
 
 /**
  * The width (as a screen-width percentage) the call cutout should span for [callerName]:
