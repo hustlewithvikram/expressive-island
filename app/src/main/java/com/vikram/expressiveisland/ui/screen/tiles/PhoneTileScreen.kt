@@ -370,7 +370,7 @@ internal fun PhoneTileScreen(
                     checked = settings.expandedPhotoBackground,
                     onCheckedChange = viewModel::setPhoneExpandedPhotoBackground,
                 )
-                if (!settings.ongoingMiniCall) SettingsToggleCard(
+                SettingsToggleCard(
                     shape = RoundedCornerShape(24.dp),
                     title = "Blur background",
                     description = "Soften the contact photo to keep call controls and text readable.",
