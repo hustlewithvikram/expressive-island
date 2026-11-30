@@ -254,10 +254,16 @@ internal fun DynamicIsland(
     val mediaActive = shownEvent?.media != null
     // The resting pill always retains its touch target; showsWhenEmpty controls only visibility.
     val emptyPill = event == null
+    val liveCall by OnCallBus.state.collectAsStateWithLifecycle()
 
     val initialExpandedState = when {
         shownEvent?.call != null && shownEvent.id == -1L && forcedExpanded != null -> forcedExpanded
-        shownEvent?.call != null -> shownEvent.call.defaultExpanded
+        shownEvent?.call != null -> when {
+            shownEvent.id == -1L -> shownEvent.call.defaultExpanded
+            liveCall?.outgoing == true -> shownEvent.call.outgoingDefaultExpanded
+            liveCall?.ongoing == false -> shownEvent.call.incomingDefaultExpanded
+            else -> shownEvent.call.ongoingDefaultExpanded
+        }
         forcedExpanded == false -> false
         else -> shownEvent?.initiallyExpanded ?: false
     }
@@ -287,7 +293,6 @@ internal fun DynamicIsland(
     var sentReply by remember(shownEvent?.id) { mutableStateOf<Pair<IslandAction, String>?>(null) }
     val confirmingSent = sentReply != null
     val isCall = shownEvent?.call != null
-    val liveCall by OnCallBus.state.collectAsStateWithLifecycle()
     var previewCallConnected by remember(shownEvent?.detail) {
         mutableStateOf(shownEvent?.call?.previewOngoing == true)
     }
