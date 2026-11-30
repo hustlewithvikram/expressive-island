@@ -359,7 +359,7 @@ internal fun DynamicIsland(
     val callTiny = isCall && miniCallEnabled && !isExpanded
 
     var miniCallNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(callTiny, displayedCall?.startTimeMs, shownEvent?.call?.showDuration) {
+    LaunchedEffect(callTiny, displayedCall?.startTimeMs, shownEvent?.call?.miniShowDuration) {
         val start = displayedCall?.startTimeMs
         if (callTiny && start != null && shownEvent?.call?.miniShowDuration == true) {
             while (true) {
@@ -369,7 +369,7 @@ internal fun DynamicIsland(
         }
     }
     val miniDurationLabel = displayedCall?.startTimeMs?.let { start ->
-        if (shownEvent?.call?.showDuration == true) formatMiniDuration((miniCallNowMs - start).coerceAtLeast(0L) / 1_000L)
+        if (shownEvent?.call?.miniShowDuration == true) formatMiniDuration((miniCallNowMs - start).coerceAtLeast(0L) / 1_000L)
         else null
     }
     val localView = LocalView.current
