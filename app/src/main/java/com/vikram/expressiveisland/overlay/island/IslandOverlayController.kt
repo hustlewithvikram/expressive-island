@@ -2082,7 +2082,7 @@ class IslandOverlayController(private val context: Context) {
         val isIncomingCall = event?.call != null && if (previewPinned && event.id == -1L) {
             previewContent.detail.contains("Incoming", ignoreCase = true)
         } else {
-            callState?.ongoing == false && callState.outgoing != true
+            callState?.ongoing == false && callState?.outgoing != true
         }
         // Incoming calls use their own two-button layout and fixed incoming-height formula.
         // Only outgoing/connected calls use the measured controls layout height.
