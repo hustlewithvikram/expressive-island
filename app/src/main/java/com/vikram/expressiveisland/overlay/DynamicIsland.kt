@@ -397,7 +397,7 @@ internal fun DynamicIsland(
         callTiny && callIncoming && miniCallOptions?.miniShowActions == true ->
             (if (miniCallActions.any { it.answer }) 1 else 0) +
                 (if (miniCallActions.any { it.destructive || !it.answer }) 1 else 0)
-        callTiny && displayedCall?.outgoing == true && miniCallOptions?.showActions == true &&
+        callTiny && displayedCall?.outgoing == true && miniCallOptions?.miniShowActions == true &&
             miniCallActions.any { it.destructive || !it.answer } -> 1
         else -> 0
     }
