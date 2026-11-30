@@ -175,28 +175,27 @@ internal fun PhoneTileScreen(
         )
 
         Spacer(Modifier.height(8.dp))
-        SettingsToggleCard(
-            shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
-            title = "Enable ${selectedTab.label.lowercase()} calls",
-            description = "Show or hide this call type in the island.",
-            checked = stateEnabled,
-            onCheckedChange = { viewModel.setPhoneCallStateEnabled(when (selectedTab) {
-                PhoneSettingsTab.INCOMING -> CallState.INCOMING
-                PhoneSettingsTab.OUTGOING -> CallState.OUTGOING
-                PhoneSettingsTab.ONGOING -> CallState.ONGOING
-            }, it) },
-        )
-
-        Spacer(Modifier.height(12.dp))
-        DefaultCallUiSetting(
-            shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
-            expanded = defaultExpanded,
-            onExpandedChange = { expanded ->
-                viewModel.setPhoneDefaultCallUiExpanded(callState, expanded)
-                selectedPresentation = if (expanded) PhonePresentationTab.EXPANDED else PhonePresentationTab.MINI
-            },
-        )
-        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            SettingsToggleCard(
+                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                title = "Enable ${selectedTab.label.lowercase()} calls",
+                description = "Show or hide this call type in the island.",
+                checked = stateEnabled,
+                onCheckedChange = { viewModel.setPhoneCallStateEnabled(when (selectedTab) {
+                    PhoneSettingsTab.INCOMING -> CallState.INCOMING
+                    PhoneSettingsTab.OUTGOING -> CallState.OUTGOING
+                    PhoneSettingsTab.ONGOING -> CallState.ONGOING
+                }, it) },
+            )
+            DefaultCallUiSetting(
+                shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
+                expanded = defaultExpanded,
+                onExpandedChange = { expanded ->
+                    viewModel.setPhoneDefaultCallUiExpanded(callState, expanded)
+                    selectedPresentation = if (expanded) PhonePresentationTab.EXPANDED else PhonePresentationTab.MINI
+                },
+            )
+        }
 
         ExpressiveSegmentedRow(
             options = PhonePresentationTab.entries.map { it.label },
@@ -227,7 +226,7 @@ internal fun PhoneTileScreen(
                 onCheckedChange = { viewModel.setPhoneMiniShowActions(callState, it) },
             )
             if (selectedTab == PhoneSettingsTab.ONGOING) SettingsToggleCard(
-                shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
+                shape = RoundedCornerShape(4.dp),
                 title = stringResource(R.string.phone_show_duration_title),
                 description = "Show the live call duration in the mini pill.",
                 checked = miniShowDuration,
@@ -542,7 +541,6 @@ private fun PhoneDialogSelectorCard(
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(selectedLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            Spacer(Modifier.padding(horizontal = 4.dp))
             Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
