@@ -377,7 +377,9 @@ fun CallExpandedContent(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TileTitle(title = event.label, modifier = Modifier.weight(1f))
+                    Box(modifier = Modifier.weight(1f)) {
+                        TileTitle(title = event.label)
+                    }
                     if (call.showDuration) {
                         Spacer(modifier = Modifier.width(10.dp))
                         CallStatus(onCall = onCall)
