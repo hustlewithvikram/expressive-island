@@ -358,7 +358,7 @@ fun CallExpandedContent(
                     start = 20.dp,
                     end = 20.dp,
                     top = CALL_EXPANDED_TOP_PAD_DP.dp,
-                    bottom = 8.dp,
+                    bottom = 20.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(CALL_EXPANDED_ROW_GAP_DP.dp),
         ) {
