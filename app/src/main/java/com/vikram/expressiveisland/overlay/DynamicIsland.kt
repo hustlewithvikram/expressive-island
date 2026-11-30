@@ -231,6 +231,7 @@ internal fun DynamicIsland(
     onReplyActiveChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onAssistantContentHeightChanged: (Long?, Int) -> Unit = { _, _ -> },
+    onCallContentHeightChanged: (Long, Int) -> Unit = { _, _ -> },
     collapseRequest: Int = 0,
     notificationTextExpanded: Boolean = false,
     notificationTextExtraHeightDp: Int = 0,
@@ -559,6 +560,7 @@ internal fun DynamicIsland(
     }
 
     var assistantContentHeightDp by remember(shownEvent?.id) { mutableIntStateOf(0) }
+    var callContentHeightDp by remember(shownEvent?.id) { mutableIntStateOf(0) }
     var centerContentHeightDp by remember { mutableIntStateOf(0) }
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
 
@@ -585,6 +587,9 @@ internal fun DynamicIsland(
             isCall && isExpanded && callIncoming &&
                 callUiOptions?.showActions == true ->
                 com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp()
+
+            isCall && isExpanded && !callIncoming && callContentHeightDp > 0 ->
+                (callContentHeightDp - dims.heightDp).coerceAtLeast(0)
 
             isCall && isExpanded ->
                 com.vikram.expressiveisland.overlay.contents.callExpandedExtraDp(
@@ -1220,6 +1225,12 @@ internal fun DynamicIsland(
                                             onAddCall = {
                                                 tapExpanded = false
                                                 onActivate()
+                                            },
+                                            onHeightMeasured = { heightDp ->
+                                                if (heightDp > 0 && heightDp != callContentHeightDp) {
+                                                    callContentHeightDp = heightDp
+                                                    onCallContentHeightChanged(e.id, heightDp)
+                                                }
                                             },
                                         )
                                     } else if (e.call != null) {
