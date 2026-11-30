@@ -397,9 +397,9 @@ internal fun DynamicIsland(
     val callTiny = isCall && miniCallEnabled && !isExpanded
 
     var miniCallNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(callTiny, displayedCall?.startTimeMs, shownEvent?.call?.miniShowDuration) {
+    LaunchedEffect(callTiny, displayedCall?.startTimeMs, callUiOptions?.miniShowDuration) {
         val start = displayedCall?.startTimeMs
-        if (callTiny && start != null && shownEvent?.call?.miniShowDuration == true) {
+        if (callTiny && start != null && callUiOptions?.miniShowDuration == true) {
             while (true) {
                 miniCallNowMs = System.currentTimeMillis()
                 delay(1_000L)
@@ -407,7 +407,7 @@ internal fun DynamicIsland(
         }
     }
     val miniDurationLabel = displayedCall?.startTimeMs?.let { start ->
-        if (shownEvent?.call?.miniShowDuration == true) formatMiniDuration((miniCallNowMs - start).coerceAtLeast(0L) / 1_000L)
+        if (callUiOptions?.miniShowDuration == true) formatMiniDuration((miniCallNowMs - start).coerceAtLeast(0L) / 1_000L)
         else null
     }
     val localView = LocalView.current
@@ -501,14 +501,14 @@ internal fun DynamicIsland(
 
     val hasActions = showActions && (shownEvent?.actions?.isNotEmpty() == true)
     val hasMediaControls = shownEvent?.media?.showControls == true
-    val hasCallActions = shownEvent?.call?.showActions == true && shownEvent.actions.isNotEmpty()
+    val hasCallActions = callUiOptions?.showActions == true && shownEvent.actions.isNotEmpty()
     val hasTimerActions = shownEvent?.timer?.showActions == true && shownEvent.actions.isNotEmpty()
     // Settings previews use a synthetic call event (id = -1) and do not publish a fake call to
     // OnCallBus. Treat that event as incoming too, so preview and real ringing calls share geometry.
     val callTwoRow = isCall && !callTiny &&
-        shownEvent?.call?.incomingExpandedLayout == true &&
+        callUiOptions?.incomingExpandedLayout == true &&
         callIncoming &&
-        shownEvent.call.showActions &&
+        callUiOptions?.showActions == true &&
         shownEvent.actions.isNotEmpty()
     val callTrailingButtons = when {
         !isCall || !hasCallActions -> 0
@@ -576,17 +576,17 @@ internal fun DynamicIsland(
 
             emptyPill -> 0
 
-            isCall && !callTiny && shownEvent?.call?.incomingExpandedLayout == true &&
-                    callIncoming && shownEvent.call.showActions && shownEvent.actions.isNotEmpty() ->
+            isCall && !callTiny && callUiOptions?.incomingExpandedLayout == true &&
+                    callIncoming && callUiOptions?.showActions == true && shownEvent.actions.isNotEmpty() ->
                 com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp()
 
             isCall && isExpanded && callIncoming &&
-                shownEvent?.call?.showActions == true ->
+                callUiOptions?.showActions == true ->
                 com.vikram.expressiveisland.overlay.contents.callIncomingExtraDp()
 
             isCall && isExpanded ->
                 com.vikram.expressiveisland.overlay.contents.callExpandedExtraDp(
-                    showHangUp = shownEvent?.call?.showActions == true &&
+                    showHangUp = callUiOptions?.showActions == true &&
                         shownEvent.actions.any { it.destructive || !it.answer },
                 )
 
