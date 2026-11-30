@@ -275,7 +275,7 @@ class IconResolver(private val context: Context) {
                 miniShowPhoto = settings.miniShowPhoto,
                 miniShowActions = settings.miniShowActions,
                 miniShowDuration = settings.miniShowDuration,
-                defaultExpanded = settings.defaultCallUiExpanded,
+                defaultExpanded = if (signal.ongoing) settings.ongoingDefaultCallUiExpanded else settings.incomingDefaultCallUiExpanded,
                 incomingDefaultExpanded = settings.incomingDefaultCallUiExpanded,
                 incomingShowPhoto = settings.incomingShowPhoto,
                 incomingShowActions = settings.incomingShowActions,
