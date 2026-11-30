@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -38,7 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vikram.expressiveisland.R
 import com.vikram.expressiveisland.core.DynamicTile
 import com.vikram.expressiveisland.core.IslandPreviewCategory
-import com.vikram.expressiveisland.core.IslandPreviewBus
 import com.vikram.expressiveisland.data.CallState
 import com.vikram.expressiveisland.data.MiniCallTapAction
 import com.vikram.expressiveisland.ui.AppViewModel
@@ -123,7 +121,6 @@ internal fun PhoneTileScreen(
             onSelect = {
                 // Collapse the previous preview before changing its event geometry. This prevents
                 // a stale expanded touch region from covering the newly selected settings tab.
-                IslandPreviewBus.setExpandedPreview(false)
                 selectedTab = PhoneSettingsTab.entries[it]
             },
             modifier = Modifier
@@ -131,6 +128,7 @@ internal fun PhoneTileScreen(
                 .padding(horizontal = 4.dp),
         )
 
+        Spacer(Modifier.height(8.dp))
         SettingsToggleCard(
             shape = RoundedCornerShape(24.dp),
             title = "Enable ${selectedTab.label.lowercase()} calls",
@@ -154,7 +152,6 @@ internal fun PhoneTileScreen(
             options = PhonePresentationTab.entries.map { it.label },
             selectedIndex = PhonePresentationTab.entries.indexOf(selectedPresentation),
             onSelect = {
-                IslandPreviewBus.setExpandedPreview(false)
                 selectedPresentation = PhonePresentationTab.entries[it]
             },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
