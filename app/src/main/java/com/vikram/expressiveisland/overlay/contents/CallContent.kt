@@ -569,7 +569,10 @@ fun MiniCallContent(
             Spacer(modifier = Modifier.width(notchGapDp.dp))
 
             if (trailingWidthDp > 0) Box(
-                modifier = Modifier.width(trailingWidthDp.dp).fillMaxSize(),
+                modifier = Modifier
+                    .width(trailingWidthDp.dp)
+                    .fillMaxSize()
+                    .padding(vertical = MINI_CALL_EDGE_PADDING_DP.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
