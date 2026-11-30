@@ -219,20 +219,6 @@ internal fun PhoneTileScreen(
             onCheckedChange = viewModel::setPhoneCollapseOnOutsideTouch,
         )
 
-        SectionLabel("Shared appearance")
-        ColorPickerCard(
-            label = stringResource(R.string.tile_icon_container_label),
-            selected = settings.iconContainerColor,
-            onSelect = viewModel::setPhoneIconContainerColor,
-            defaultLabel = stringResource(R.string.music_default_accent),
-            defaultColor = Color(DynamicTile.PHONE.accent),
-        )
-        ColorPickerCard(
-            label = stringResource(R.string.phone_other_color_label),
-            selected = settings.otherButtonColor,
-            onSelect = { it?.let(viewModel::setPhoneOtherButtonColor) },
-        )
-
         if (selectedPresentation == PhonePresentationTab.MINI && stateEnabled) {
             SectionLabel("Mini pill appearance")
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
