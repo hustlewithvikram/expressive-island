@@ -170,7 +170,8 @@ internal fun PhoneTileScreen(
                 },
             )
             SettingsToggleCard(
-                shape = RoundedCornerShape(4.dp),
+                shape = if (selectedTab == PhoneSettingsTab.ONGOING) RoundedCornerShape(4.dp)
+                    else RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
                 title = stringResource(R.string.phone_show_actions_title),
                 description = "Show compact call actions when the dialer provides them.",
                 checked = settings.miniShowActions,
