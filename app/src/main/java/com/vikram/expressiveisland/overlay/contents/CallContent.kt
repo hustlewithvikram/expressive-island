@@ -339,10 +339,7 @@ fun CallExpandedContent(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .wrapContentHeight(unbounded = true)
-            .onSizeChanged { size ->
-                onHeightMeasured((size.height / density).roundToInt())
-            },
+            .wrapContentHeight(unbounded = true),
     ) {
         if (call.expandedPhotoBackground && contactPhoto != null) {
             Image(
@@ -372,7 +369,10 @@ fun CallExpandedContent(
                     end = 20.dp,
                     top = CALL_EXPANDED_TOP_PAD_DP.dp,
                     bottom = 20.dp,
-                ),
+                )
+                .onSizeChanged { size ->
+                    onHeightMeasured((size.height / density).roundToInt())
+                },
             verticalArrangement = Arrangement.spacedBy(CALL_EXPANDED_ROW_GAP_DP.dp),
         ) {
         Row(
