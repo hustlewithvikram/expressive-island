@@ -242,6 +242,7 @@ data class CallTileOptions(
     val ongoingMiniShowActions: Boolean = miniShowActions,
     val incomingMiniShowDuration: Boolean = miniShowDuration,
     val outgoingMiniShowDuration: Boolean = miniShowDuration,
+    val ongoingMiniShowDuration: Boolean = miniShowDuration,
     /** Use the taller two-row layout for an incoming (ringing) call instead of the compact single row. */
     val incomingExpandedLayout: Boolean,
     /** Fill of the hang-up / end-call button. */
