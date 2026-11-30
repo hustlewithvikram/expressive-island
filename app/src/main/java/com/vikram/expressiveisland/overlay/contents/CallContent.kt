@@ -17,6 +17,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -310,8 +313,10 @@ fun CallExpandedContent(
     onCall: OnCall?,
     onAction: (IslandAction) -> Unit,
     onAddCall: () -> Unit,
+    onHeightMeasured: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current.density
     val call = event.call ?: return
     val contactPhoto = onCall?.photo
     val photo = contactPhoto?.takeIf { call.showPhoto }
@@ -331,7 +336,14 @@ fun CallExpandedContent(
         if (!isPreview) CallAudioBus.refresh(context)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight(unbounded = true)
+            .onSizeChanged { size ->
+                onHeightMeasured((size.height / density).roundToInt())
+            },
+    ) {
         if (call.expandedPhotoBackground && contactPhoto != null) {
             Image(
                 bitmap = contactPhoto,
@@ -353,7 +365,8 @@ fun CallExpandedContent(
         }
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .wrapContentHeight(unbounded = true)
                 .padding(
                     start = 20.dp,
                     end = 20.dp,
