@@ -6,7 +6,8 @@
     <string name="language_system_default">सिस्टम की भाषा</string>
     <string name="language_english">अंग्रेज़ी</string>
     <string name="language_hindi">हिन्दी</string>
-    <string name="language_marathi">मराठी</string>
+    <string name="language_bengali">बंगाली</string>
+    <string name="language_tamil">तमिल</string>
     <string name="language_selected">चुनी गई</string>
     <string name="nav_settings">सेटिंग्स</string>
     <string name="nav_profile">प्रोफ़ाइल</string>
