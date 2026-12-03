@@ -143,11 +143,15 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         }
     }
     fun discardDownloadedApk() {
+        parallelDownloadJob?.cancel()
+        parallelDownloadJob = null
         val prefs = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
         val id = prefs.getLong("download_id", -1L)
         if (id >= 0L) runCatching { (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
+        val target = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
         apk?.delete()
-        File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk").delete()
+        target.delete()
+        File(target.parentFile, "expressive-island-update.apk.parts").deleteRecursively()
         prefs.edit().clear().apply()
         downloadId = -1L; downloading = false; downloadSpeed = 0L
         apk = null; downloadedUpdate = null; installDialog = false; error = null
@@ -163,6 +167,19 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         if (savedInstalledVersion != null && savedInstalledVersion != installedVersion) {
             File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk").delete()
             prefs.edit().clear().apply()
+        } else if (savedId == -2L) {
+            val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
+            if (prefs.getBoolean("download_complete", false) && file.exists() && file.length() > 0L) {
+                downloadId = -2L
+                apk = file
+                downloadedUpdate = savedUpdateInfo(prefs, channel)
+                progress = 1f
+            } else {
+                // An app-managed transfer cannot survive process death; discard incomplete parts safely.
+                file.delete()
+                File(file.parentFile, "expressive-island-update.apk.parts").deleteRecursively()
+                prefs.edit().clear().apply()
+            }
         } else if (savedId >= 0L) {
             downloadId = savedId
             val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
@@ -345,8 +362,12 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             cancelDialog=false
             val prefs=context.getSharedPreferences("app_update_download",Context.MODE_PRIVATE)
             val id=prefs.getLong("download_id",-1L)
+            parallelDownloadJob?.cancel()
+            parallelDownloadJob = null
             if(id>=0L) runCatching { (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
-            File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"expressive-island-update.apk").delete()
+            val target=File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"expressive-island-update.apk")
+            target.delete()
+            File(target.parentFile,"expressive-island-update.apk.parts").deleteRecursively()
             prefs.edit().clear().apply()
             downloadId=-1L; downloading=false; progress=0f; downloadSpeed=0L
         }) { Text("Cancel download") }},
@@ -368,6 +389,154 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         }) { Text("Install") }},dismissButton={TextButton(onClick={installDialog=false}) { Text("Later") }})
 }
 
+
+/**
+ * GitHub release assets are served by a CDN that supports HTTP byte ranges. Fetch a one-byte
+ * range probe, then download independent ranges concurrently and join them in order. If the CDN
+ * does not advertise range support, transparently fall back to one streaming request.
+ */
+private suspend fun downloadGithubAssetParallel(
+    url: String,
+    target: File,
+    onProgress: suspend (downloaded: Long, total: Long) -> Unit,
+) = withContext(Dispatchers.IO) {
+    val partsDir = File(target.parentFile, "expressive-island-update.apk.parts")
+    partsDir.deleteRecursively()
+    partsDir.mkdirs()
+
+    var totalBytes = -1L
+    var supportsRanges = false
+    runCatching {
+        val probe = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("Range", "bytes=0-0")
+            setRequestProperty("User-Agent", "Expressive-Island-Android")
+            setRequestProperty("Accept", "application/octet-stream")
+        }
+        try {
+            if (probe.responseCode == HttpURLConnection.HTTP_PARTIAL) {
+                val range = probe.getHeaderField("Content-Range").orEmpty()
+                totalBytes = range.substringAfterLast('/', "").toLongOrNull() ?: -1L
+                supportsRanges = totalBytes > 1L
+                probe.inputStream.use { it.read() }
+            }
+        } finally {
+            probe.disconnect()
+        }
+    }
+
+    val completedBytes = AtomicLong(0L)
+    suspend fun report(bytes: Long, total: Long) = onProgress(bytes, total)
+
+    suspend fun downloadSingle() {
+        val part = File(partsDir, "single.part")
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Expressive-Island-Android")
+            setRequestProperty("Accept", "application/octet-stream")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) error("GitHub returned HTTP $code")
+            val length = connection.contentLengthLong
+            var copied = 0L
+            connection.inputStream.use { input ->
+                FileOutputStream(part).use { output ->
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        copied += count
+                        report(copied, length)
+                    }
+                }
+            }
+            if (length > 0L && copied != length) error("Incomplete APK download ($copied of $length bytes)")
+            if (copied == 0L) error("GitHub returned an empty APK")
+            if (target.exists()) target.delete()
+            if (!part.renameTo(target)) part.copyTo(target, overwrite = true)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    if (supportsRanges) {
+        val workerCount = 4
+        val chunkSize = (totalBytes + workerCount - 1) / workerCount
+        try {
+            coroutineScope {
+                (0 until workerCount).map { index ->
+                    async(Dispatchers.IO) {
+                        val start = index * chunkSize
+                        val end = minOf(totalBytes - 1L, start + chunkSize - 1L)
+                        if (start > end) return@async
+                        val part = File(partsDir, "part-$index")
+                        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 20_000
+                            readTimeout = 30_000
+                            instanceFollowRedirects = true
+                            setRequestProperty("Range", "bytes=$start-$end")
+                            setRequestProperty("User-Agent", "Expressive-Island-Android")
+                            setRequestProperty("Accept", "application/octet-stream")
+                        }
+                        try {
+                            if (connection.responseCode != HttpURLConnection.HTTP_PARTIAL) {
+                                error("GitHub CDN did not honour a ranged download")
+                            }
+                            var partBytes = 0L
+                            connection.inputStream.use { input ->
+                                FileOutputStream(part).use { output ->
+                                    val buffer = ByteArray(128 * 1024)
+                                    while (true) {
+                                        currentCoroutineContext().ensureActive()
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        output.write(buffer, 0, count)
+                                        partBytes += count
+                                        val all = completedBytes.addAndGet(count)
+                                        report(all, totalBytes)
+                                    }
+                                }
+                            }
+                            if (partBytes != end - start + 1L) {
+                                error("A GitHub download segment was incomplete")
+                            }
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                }.awaitAll()
+            }
+            val assembled = File(partsDir, "assembled.apk")
+            FileOutputStream(assembled).use { output ->
+                for (index in 0 until workerCount) {
+                    val part = File(partsDir, "part-$index")
+                    if (part.exists()) FileInputStream(part).use { it.copyTo(output) }
+                }
+            }
+            if (assembled.length() != totalBytes) error("The downloaded APK failed its size check")
+            if (target.exists()) target.delete()
+            if (!assembled.renameTo(target)) assembled.copyTo(target, overwrite = true)
+            report(totalBytes, totalBytes)
+        } catch (e: Exception) {
+            // If the CDN accepted the probe but rejects concurrent ranges, retry as one stream.
+            if (e.message?.contains("ranged download", ignoreCase = true) != true) throw e
+            partsDir.deleteRecursively()
+            partsDir.mkdirs()
+            downloadSingle()
+        }
+    } else {
+        downloadSingle()
+    }
+    partsDir.deleteRecursively()
+}
 
 private fun downloadFailureMessage(reason: Int): String = when (reason) {
     DownloadManager.ERROR_CANNOT_RESUME ->
