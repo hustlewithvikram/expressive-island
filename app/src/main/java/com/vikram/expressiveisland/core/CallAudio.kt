@@ -67,7 +67,7 @@ object CallAudioBus {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val current = audio.communicationDevice
                 val bluetoothTypes = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET)
-                if (current?.type in bluetoothTypes) {
+                if (current?.type?.let { it in bluetoothTypes } == true) {
                     audio.clearCommunicationDevice()
                 } else {
                     audio.availableCommunicationDevices
