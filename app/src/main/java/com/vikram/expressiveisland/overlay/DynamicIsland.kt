@@ -445,15 +445,22 @@ internal fun DynamicIsland(
     } else 0
     val miniDurationWidthDp = if (
         callTiny && !callIncoming && displayedCall?.outgoing != true &&
-        miniCallOptions?.miniShowDuration == true && miniDurationLabel != null
+        ((miniCallOptions?.miniShowDuration == true && miniDurationLabel != null) ||
+            (miniCallOptions?.miniShowActions == true && miniCallActions.any { it.destructive || !it.answer }))
     ) {
-        val textPx = 13f * densityContext.density
-        val measuredPx = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = textPx
-            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-        }.measureText(miniDurationLabel)
-        (measuredPx / densityContext.density).roundToInt() + 8 +
-            if (miniCallOptions?.miniShowActions == true) 20 else 0
+        val durationWidthDp = if (miniCallOptions?.miniShowDuration == true && miniDurationLabel != null) {
+            val textPx = 13f * densityContext.density
+            val measuredPx = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = textPx
+                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            }.measureText(miniDurationLabel)
+            (measuredPx / densityContext.density).roundToInt()
+        } else 0
+        // Hang up is a real compact action beside the timer, or by itself when duration is hidden.
+        durationWidthDp + if (
+            miniCallOptions?.miniShowActions == true &&
+            miniCallActions.any { it.destructive || !it.answer }
+        ) 40 else 0
     } else 0
     // Keep the left avatar balanced by a right-side slot even when outgoing actions are
     // disabled. Without that empty counterpart, the centered pill shifts the portrait under
