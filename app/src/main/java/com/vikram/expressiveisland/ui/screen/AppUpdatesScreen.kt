@@ -515,7 +515,7 @@ private suspend fun downloadGithubAssetParallel(
 
     if (supportsRanges) {
         val workerCount = 4
-        val chunkSize = (totalBytes + workerCount - 1) / workerCount
+        val chunkSize = (totalBytes + workerCount - 1L) / workerCount
         try {
             coroutineScope {
                 (0 until workerCount).map { index ->
