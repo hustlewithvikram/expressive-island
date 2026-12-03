@@ -561,7 +561,7 @@ fun MiniCallContent(
     val avatarSize = photoWidthDp.coerceAtMost((heightDp - 16).coerceAtLeast(24)).dp
 
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = MINI_CALL_EDGE_PADDING_DP.dp),
+        modifier = Modifier.fillMaxSize().padding(start = MINI_CALL_EDGE_PADDING_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (photoWidthDp > 0 || trailingWidthDp > 0) {
