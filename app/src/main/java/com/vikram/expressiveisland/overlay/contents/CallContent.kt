@@ -546,6 +546,9 @@ fun MiniCallContent(
         else "%02d:%02d".format(minutes, seconds)
     } else null
     val showDuration = call.miniShowDuration && duration != null
+    // On connected calls, the mini actions toggle controls the compact red hang-up indicator.
+    // It is an affordance beside the timer, not a replacement for the live duration.
+    val showOngoingHangUpIndicator = !incoming && onCall?.outgoing != true && call.miniShowActions
     val answer = event.actions.firstOrNull { it.answer }
     val hangUp = event.actions.firstOrNull { it.destructive }
         ?: event.actions.firstOrNull { !it.answer }
@@ -631,6 +634,14 @@ fun MiniCallContent(
                                 maxLines = 1,
                                 softWrap = false,
                             )
+                            if (showOngoingHangUpIndicator) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CallEnd,
+                                    contentDescription = "Hang up",
+                                    tint = Color.Red,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
                         }
                     }
                 }
