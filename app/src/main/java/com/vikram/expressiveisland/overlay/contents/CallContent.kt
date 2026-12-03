@@ -3,7 +3,6 @@ package com.vikram.expressiveisland.overlay.contents
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -313,7 +312,6 @@ fun CallExpandedContent(
     event: IslandEvent,
     onCall: OnCall?,
     onAction: (IslandAction) -> Unit,
-    onAddCall: () -> Unit,
     onHeightMeasured: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
