@@ -594,7 +594,7 @@ fun MiniCallContent(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (showOngoingHangUpAction) 10.dp else 6.dp),
                 ) {
                     when {
                         showIncomingActions -> {
