@@ -359,31 +359,38 @@ private fun LanguageCard(shape: RoundedCornerShape) {
     var sheetVisible by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val appLocales = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-    val currentTag = appLocales.substringBefore(',').substringBefore('-').ifBlank { "" }
+    val currentTag = appLocales.substringBefore(',').ifBlank { "" }
 
-    // Users who previously selected Marathi should fall back to the device language now that
-    // the Marathi locale has been removed from the supported language list.
+    // Older builds exposed Bengali and Tamil before the country/region picker was introduced.
+    // Return those selections to the device locale instead of leaving a stale unsupported choice.
     LaunchedEffect(currentTag) {
-        if (currentTag == "mr") {
+        if (currentTag == "mr" || currentTag.startsWith("bn") || currentTag.startsWith("ta")) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
         }
     }
 
-    val selectedLabel = when (currentTag) {
-        "en" -> stringResource(R.string.language_english)
-        "hi" -> stringResource(R.string.language_hindi)
-        "bn" -> stringResource(R.string.language_bengali)
-        "ta" -> stringResource(R.string.language_tamil)
-        else -> stringResource(R.string.language_system_default)
-    }
-
     val languages = listOf(
-        LanguageOption("", stringResource(R.string.language_system_default), "system default"),
-        LanguageOption("en", stringResource(R.string.language_english), "english en"),
-        LanguageOption("hi", stringResource(R.string.language_hindi), "hindi हिन्दी"),
-        LanguageOption("bn", stringResource(R.string.language_bengali), "bengali বাংলা bangla"),
-        LanguageOption("ta", stringResource(R.string.language_tamil), "tamil தமிழ்"),
+        LanguageOption("", stringResource(R.string.language_system_default), "system default device"),
+        LanguageOption("en-US", "English (United States)", "english united states usa us en"),
+        LanguageOption("en-GB", "English (United Kingdom)", "english united kingdom britain uk gb"),
+        LanguageOption("hi-IN", "हिन्दी (भारत)", "hindi india bharat हिन्दी भारत"),
+        LanguageOption("ja-JP", "日本語 (日本)", "japanese japan 日本語 日本"),
+        LanguageOption("de-DE", "Deutsch (Deutschland)", "german germany deutsch deutschland"),
+        LanguageOption("fr-FR", "Français (France)", "french france français"),
+        LanguageOption("es-ES", "Español (España)", "spanish spain español españa"),
+        LanguageOption("pt-BR", "Português (Brasil)", "portuguese brazil português brasil"),
+        LanguageOption("ar-SA", "العربية (السعودية)", "arabic saudi arabia العربية السعودية"),
+        LanguageOption("id-ID", "Bahasa Indonesia (Indonesia)", "indonesian indonesia bahasa"),
+        LanguageOption("ko-KR", "한국어 (대한민국)", "korean south korea 한국어 대한민국"),
+        LanguageOption("ru-RU", "Русский (Россия)", "russian russia русский россия"),
+        LanguageOption("it-IT", "Italiano (Italia)", "italian italy italiano italia"),
+        LanguageOption("tr-TR", "Türkçe (Türkiye)", "turkish turkey türkçe türkiye"),
     )
+    val selectedLabel = languages.firstOrNull { it.tag == currentTag }?.label
+        ?: if (currentTag.isBlank()) stringResource(R.string.language_system_default)
+        else languages.firstOrNull { it.tag.substringBefore('-') == currentTag.substringBefore('-') }?.label
+            ?: stringResource(R.string.language_system_default)
+
     val filteredLanguages = languages.filter {
         searchQuery.isBlank() ||
             it.label.contains(searchQuery, ignoreCase = true) ||

@@ -1,12 +1,10 @@
 <resources>
     <string name="app_name">Expressive Island</string>
     <string name="language_title">App language</string>
-    <string name="language_desc">Choose the language used by Expressive Island.</string>
+    <string name="language_desc">Choose a language and country or region. Languages without a translation pack currently use English.</string>
     <string name="language_system_default">System default</string>
     <string name="language_english">English</string>
     <string name="language_hindi">Hindi</string>
-    <string name="language_bengali">Bengali</string>
-    <string name="language_tamil">Tamil</string>
     <string name="language_selected">Selected</string>
     <string name="language_search_hint">Search languages</string>
     <string name="language_clear_search">Clear search</string>
@@ -416,7 +414,7 @@
     <string name="shizuku_not_running_title">Shizuku isn\'t running</string>
     <string name="shizuku_not_running_desc">Start it from the Shizuku app, then come back. It stops on every reboot.</string>
     <string name="shizuku_permission_title">Grant Shizuku access</string>
-    <string name="shizuku_permission_desc">Tap to let Expressive Cutout use Shizuku.</string>
+    <string name="shizuku_permission_desc">Tap to let Expressive Island use Shizuku.</string>
     <string name="perm_shizuku_title">Shizuku</string>
     <string name="perm_shizuku_desc">Optional. Only needed to hide the status bar notification icons.</string>
 

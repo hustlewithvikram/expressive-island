@@ -280,133 +280,174 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         error != null && !error!!.startsWith("No APK is attached") -> MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
-    Column(Modifier.fillMaxWidth().padding(contentPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, bottom = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("App Updates", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text("Keep Expressive Island up to date.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("App updates", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text("Manage your Expressive Island installation.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            AssistChip(
-                onClick = {},
-                enabled = false,
-                label = { Text("$channel channel") },
-                leadingIcon = { Icon(Icons.Rounded.CloudDownload, null) },
-            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (isDebug) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                contentColor = if (isDebug) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(if (isDebug) Icons.Rounded.Code else Icons.Rounded.Verified, null, modifier = Modifier.size(16.dp))
+                    Text(if (isDebug) "Development" else "Stable", style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)) {
                         AndroidView(
                             factory = { viewContext ->
                                 ImageView(viewContext).apply {
                                     contentDescription = "Expressive Island icon"
-                                    // Launcher icons can be AdaptiveIconDrawable on newer Android
-                                    // versions. Resolve defensively so an icon/resource exception
-                                    // cannot crash the entire updater screen during composition.
-                                    val icon = runCatching {
-                                        viewContext.packageManager.getApplicationIcon(viewContext.packageName)
-                                    }.getOrNull()
-                                    if (icon != null) {
-                                        setImageDrawable(icon)
-                                    } else {
-                                        setImageResource(android.R.drawable.sym_def_app_icon)
-                                    }
+                                    val icon = runCatching { viewContext.packageManager.getApplicationIcon(viewContext.packageName) }.getOrNull()
+                                    if (icon != null) setImageDrawable(icon) else setImageResource(android.R.drawable.sym_def_app_icon)
                                     scaleType = ImageView.ScaleType.FIT_CENTER
                                 }
                             },
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.padding(8.dp).size(52.dp),
                         )
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text("Expressive Island", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text(context.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Expressive Island", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("Installed version $installedVersion", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                     }
+                    Icon(Icons.Rounded.SystemUpdateAlt, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BuildDetail("Installed version", installedVersion)
                     Spacer(Modifier.weight(1f))
-                    Text(if (isDebug) "Dev builds" else "Stable releases", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (isDebug) "Dev builds" else "Stable releases", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    BuildSummaryCard("Installed App", installedBranch, installedRunNumber, installedCommit, Modifier.weight(1f))
-                    BuildSummaryCard("Latest App", latest?.branch ?: if (checking) "Checking…" else "—", latest?.runNumber ?: "—", latest?.commit ?: "", Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                    BuildSummaryCard("Installed", installedBranch, installedRunNumber, installedCommit, Modifier.weight(1f))
+                    BuildSummaryCard("Latest", latest?.branch ?: if (checking) "Checking…" else "—", latest?.runNumber ?: "—", latest?.commit ?: "", Modifier.weight(1f))
                 }
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = statusContainer) {
-                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(when {
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = statusContainer,
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = RoundedCornerShape(14.dp), color = statusInk.copy(alpha = 0.10f)) {
+                    Icon(
+                        when {
                             error?.startsWith("You are already running") == true || error?.startsWith("The latest update is downloaded") == true -> Icons.Rounded.CheckCircle
-                            error?.startsWith("A newer build") == true -> Icons.Rounded.WarningAmber
+                            error?.startsWith("A newer build") == true -> Icons.Rounded.SystemUpdate
                             error != null && !error!!.startsWith("No APK is attached") -> Icons.Rounded.ErrorOutline
+                            checking -> Icons.Rounded.Sync
                             else -> Icons.Rounded.Info
-                        }, null, tint = statusInk)
-                        Text(when { checking -> "Checking for $channel updates…"; downloading -> "Downloading update…"; error != null -> error!!; latest != null -> "Latest build: " + latest!!.version; else -> "Check for the latest build." },
-                            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = statusInk)
+                        },
+                        null,
+                        tint = statusInk,
+                        modifier = Modifier.padding(10.dp).size(22.dp),
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        when {
+                            checking -> "Checking for updates"
+                            downloading -> "Update downloading"
+                            error?.startsWith("You are already running") == true -> "You're up to date"
+                            error?.startsWith("The latest update is downloaded") == true -> "Ready to install"
+                            error?.startsWith("A newer build") == true -> "Update available"
+                            error != null -> "Update status"
+                            latest != null -> "Latest build found"
+                            else -> "Check for updates"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusInk,
+                    )
+                    Text(
+                        when {
+                            checking -> "Looking for the latest $channel release."
+                            downloading -> "Keep this app open or move to another screen while it downloads."
+                            error != null -> error!!
+                            latest != null -> "Version ${latest!!.version} is the newest $channel build."
+                            else -> "Check GitHub for a newer version of the app."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = statusInk,
+                    )
+                }
+            }
+        }
+
+        if (downloading) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Downloading update", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Parallel GitHub connections are used when supported.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${formatBytes(downloadSpeed)}/s", style = MaterialTheme.typography.labelLarge)
+                        Spacer(Modifier.weight(1f))
+                        Text("APK file", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (downloading) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Downloading, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text("Downloading update", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                    Text("Using parallel GitHub connections when supported", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f))
-                                }
-                                Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            }
-                            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${formatBytes(downloadSpeed)}/s", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                Spacer(Modifier.weight(1f))
-                                Text("APK download", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f))
-                            }
-                        }
-                    }
-                    OutlinedButton(onClick = { cancelDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.Close, null); Spacer(Modifier.width(8.dp)); Text("Cancel download")
-                    }
-                } else if (apk != null) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { discardDialog = true }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.DeleteOutline, null); Spacer(Modifier.width(5.dp)); Text("Discard APK")
-                        }
-                        Button(onClick = { installDialog = true }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.SystemUpdate, null); Spacer(Modifier.width(5.dp)); Text("Install App")
-                        }
-                    }
-                    if (newerDownloaded) {
-                        Button(onClick = { startDownload() }, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.Download, null); Spacer(Modifier.width(8.dp))
-                            Text("Download Update " + latest!!.branch + "-#" + latest!!.runNumber)
-                        }
-                    } else {
-                        FilledTonalButton(onClick = { checkUpdates() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.Refresh, null); Spacer(Modifier.width(8.dp)); Text(if (checking) "Checking…" else "Check again")
-                        }
-                    }
-                } else if (latest != null && error == null && latestDiffersFromInstalled) {
-                    Button(onClick = { startDownload() }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.Download, null); Spacer(Modifier.width(8.dp))
-                        Text("Download Update " + latest!!.branch.ifBlank { channel } + "-#" + latest!!.runNumber.ifBlank { "?" })
-                    }
-                    FilledTonalButton(onClick = { checkUpdates() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Check again")
-                    }
-                } else {
-                    FilledTonalButton(onClick = { checkUpdates() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.Refresh, null); Spacer(Modifier.width(8.dp)); Text(if (checking) "Checking…" else "Check again")
-                    }
+            }
+            OutlinedButton(onClick = { cancelDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Close, null); Spacer(Modifier.width(8.dp)); Text("Cancel download")
+            }
+        } else if (apk != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = { discardDialog = true }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.DeleteOutline, null); Spacer(Modifier.width(5.dp)); Text("Discard")
                 }
+                Button(onClick = { installDialog = true }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.SystemUpdate, null); Spacer(Modifier.width(5.dp)); Text("Install update")
+                }
+            }
+            if (newerDownloaded) {
+                Button(onClick = { startDownload() }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Download, null); Spacer(Modifier.width(8.dp))
+                    Text("Download latest build")
+                }
+            } else {
+                FilledTonalButton(onClick = { checkUpdates() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Check again")
+                }
+            }
+        } else if (latest != null && error == null && latestDiffersFromInstalled) {
+            Button(onClick = { startDownload() }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Download, null); Spacer(Modifier.width(8.dp))
+                Text("Download update · ${latest!!.branch.ifBlank { channel }} #${latest!!.runNumber.ifBlank { "?" }}")
+            }
+            OutlinedButton(onClick = { checkUpdates() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Check again")
+            }
+        } else {
+            Button(onClick = { checkUpdates() }, enabled = !checking && !downloading, modifier = Modifier.fillMaxWidth()) {
+                if (checking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Refresh, null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (checking) "Checking…" else "Check for updates")
             }
         }
     }

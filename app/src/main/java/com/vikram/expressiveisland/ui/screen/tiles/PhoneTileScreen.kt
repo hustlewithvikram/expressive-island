@@ -526,65 +526,88 @@ private fun PhoneDialogSelectorCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
                 .clickable { showDialog = true }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(start = 16.dp, end = 14.dp, top = 15.dp, bottom = 15.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(selectedLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Text(selectedLabel, modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge)
+                }
             }
-            Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Choose $title",
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Choose $title",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(7.dp).size(20.dp),
+                )
+            }
         }
     }
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text(title) },
-            text = {
+            title = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleLarge)
+                    Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     options.forEach { option ->
-                        Row(
+                        val selected = option.value == selectedValue
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .clickable {
                                     onSelected(option.value)
                                     showDialog = false
-                                }
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(option.title, style = MaterialTheme.typography.bodyLarge)
-                                Text(option.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            androidx.compose.material3.RadioButton(
-                                selected = option.value == selectedValue,
-                                onClick = {
-                                    onSelected(option.value)
-                                    showDialog = false
                                 },
-                            )
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(option.title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium)
+                                    Text(option.description, style = MaterialTheme.typography.bodySmall, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                androidx.compose.material3.RadioButton(
+                                    selected = selected,
+                                    onClick = {
+                                        onSelected(option.value)
+                                        showDialog = false
+                                    },
+                                )
+                            }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showDialog = false }) { Text("Close") }
+                TextButton(onClick = { showDialog = false }) { Text("Done") }
             },
+            shape = RoundedCornerShape(28.dp),
         )
     }
 }
@@ -598,13 +621,13 @@ private fun DefaultCallUiSetting(
     PhoneDialogSelectorCard(
         title = "Default call UI",
         description = "Choose how this call type first appears.",
-        selectedLabel = if (expanded) "Expanded" else "Mini pill",
+        selectedLabel = if (expanded) "Expanded view" else "Mini pill",
         selectedValue = if (expanded) "expanded" else "mini",
         onSelected = { onExpandedChange(it == "expanded") },
         shape = shape,
         options = listOf(
-            PhoneDialogOption("Mini pill", "Start as a compact pill around the camera cutout.", "mini"),
-            PhoneDialogOption("Expanded", "Start with the full call controls visible.", "expanded"),
+            PhoneDialogOption("Mini pill", "Start compact around the camera cutout.", "mini"),
+            PhoneDialogOption("Expanded view", "Show the full call controls immediately.", "expanded"),
         ),
     )
 }
@@ -617,7 +640,7 @@ private fun MiniCallTapActionSetting(
 ) {
     PhoneDialogSelectorCard(
         title = "When the mini pill is tapped",
-        description = "Choose what a tap on the compact call pill does.",
+        description = "Choose what happens when you tap the compact call pill.",
         selectedLabel = if (action == MiniCallTapAction.EXPAND_ISLAND) "Expand island" else "Open dialer",
         selectedValue = action.name,
         onSelected = {
@@ -625,8 +648,8 @@ private fun MiniCallTapActionSetting(
         },
         shape = shape,
         options = listOf(
-            PhoneDialogOption("Expand island", "Show the expanded call controls.", MiniCallTapAction.EXPAND_ISLAND.name),
-            PhoneDialogOption("Open dialer", "Open the dialer's full call screen.", MiniCallTapAction.OPEN_DIALER.name),
+            PhoneDialogOption("Expand island", "Open the expanded call controls.", MiniCallTapAction.EXPAND_ISLAND.name),
+            PhoneDialogOption("Open dialer", "Switch to the dialer's full call screen.", MiniCallTapAction.OPEN_DIALER.name),
         ),
     )
 }
