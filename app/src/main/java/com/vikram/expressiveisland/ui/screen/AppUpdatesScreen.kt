@@ -26,9 +26,12 @@ import com.vikram.expressiveisland.BuildConfig
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 private const val UPDATE_API = "https://api.github.com/repos/hustlewithvikram/expressive-island"
 private const val DEBUG_RELEASE_TAG = "expressive-island-debug-latest-build"
@@ -51,6 +54,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
     var progress by remember { mutableStateOf(0f) }
     var downloadSpeed by remember { mutableStateOf(0L) }
     var downloadId by remember { mutableLongStateOf(-1L) }
+    var parallelDownloadJob by remember { mutableStateOf<Job?>(null) }
     var latest by remember { mutableStateOf<UpdateInfo?>(null) }
     var downloadedUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var apk by remember { mutableStateOf<File?>(null) }
@@ -81,84 +85,61 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
     }
     fun startDownload() {
         val info = latest ?: return
-        if (info.apkUrl.isBlank()) return
-        try {
-            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val prefs = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
-            val oldId = prefs.getLong("download_id", -1L)
-            val oldUrl = prefs.getString("download_url", null)
-            val target = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
-            target.parentFile?.mkdirs()
+        if (info.apkUrl.isBlank() || downloading) return
+        val target = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
+        target.parentFile?.mkdirs()
+        parallelDownloadJob?.cancel()
+        downloading = true
+        downloadId = -2L // Reserved marker for the app-managed parallel GitHub transfer.
+        progress = 0f
+        downloadSpeed = 0L
+        error = null
+        val prefs = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putLong("download_id", -2L)
+            .putString("download_url", info.apkUrl)
+            .putString("download_version", info.version)
+            .putString("download_notes", info.notes)
+            .putString("download_run_number", info.runNumber)
+            .putString("download_run_id", info.runId)
+            .putString("download_commit", info.commit)
+            .putString("download_branch", info.branch)
+            .putString("download_channel", info.channel)
+            .putString("installed_version_at_download", installedVersion)
+            .putBoolean("download_complete", false)
+            .apply()
 
-            // Reuse the system download whenever it is still active or waiting for connectivity.
-            // DownloadManager persists its transfer across screen changes and network handovers.
-            if (oldId >= 0L && oldUrl == info.apkUrl) {
-                val oldStatus = runCatching {
-                    manager.query(DownloadManager.Query().setFilterById(oldId)).use { cursor ->
-                        if (cursor != null && cursor.moveToFirst()) {
-                            cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                        } else null
-                    }
-                }.getOrNull()
-                when (oldStatus) {
-                    DownloadManager.STATUS_PENDING,
-                    DownloadManager.STATUS_RUNNING,
-                    DownloadManager.STATUS_PAUSED -> {
-                        downloadId = oldId
-                        downloading = true
-                        error = null
-                        return
-                    }
-                    DownloadManager.STATUS_SUCCESSFUL -> if (target.exists() && target.length() > 0L) {
-                        downloadId = oldId
-                        apk = target
-                        downloadedUpdate = savedUpdateInfo(prefs, channel)
-                        progress = 1f
-                        downloading = false
-                        error = null
-                        return
+        parallelDownloadJob = scope.launch {
+            var lastBytes = 0L
+            var lastTime = SystemClock.elapsedRealtime()
+            try {
+                downloadGithubAssetParallel(info.apkUrl, target) { bytes, total ->
+                    progress = if (total > 0L) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
+                    val now = SystemClock.elapsedRealtime()
+                    val elapsed = now - lastTime
+                    if (elapsed >= 500L) {
+                        downloadSpeed = (((bytes - lastBytes).coerceAtLeast(0L) * 1000L) / elapsed)
+                        lastBytes = bytes
+                        lastTime = now
                     }
                 }
+                apk = target
+                downloadedUpdate = info
+                progress = 1f
+                downloading = false
+                downloadSpeed = 0L
+                prefs.edit().putBoolean("download_complete", true).apply()
+                installDialog = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                downloading = false
+                downloadId = -1L
+                target.delete()
+                File(target.parentFile, "expressive-island-update.apk.parts").deleteRecursively()
+                prefs.edit().remove("download_id").putBoolean("download_complete", false).apply()
+                error = "Could not download the update: ${e.message ?: "check your connection and retry"}"
             }
-
-            // Only discard an old request when it is no longer resumable or targets another build.
-            if (oldId >= 0L) runCatching { manager.remove(oldId) }
-            prefs.edit().remove("download_id").apply()
-            target.delete()
-            val request = DownloadManager.Request(Uri.parse(info.apkUrl))
-                .setTitle("Expressive Island update")
-                .setDescription("Downloading ${info.branch.ifBlank { channel }} build #${info.runNumber}")
-                .setMimeType("application/vnd.android.package-archive")
-                .setAllowedNetworkTypes(
-                    DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE
-                )
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(true)
-                .addRequestHeader("User-Agent", "Expressive-Island-Android")
-                .addRequestHeader("Accept", "application/octet-stream")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "expressive-island-update.apk")
-            val id = manager.enqueue(request)
-            prefs.edit()
-                .putLong("download_id", id)
-                .putString("download_url", info.apkUrl)
-                .putString("download_version", info.version)
-                .putString("download_notes", info.notes)
-                .putString("download_run_number", info.runNumber)
-                .putString("download_run_id", info.runId)
-                .putString("download_commit", info.commit)
-                .putString("download_branch", info.branch)
-                .putString("download_channel", info.channel)
-                .putString("installed_version_at_download", installedVersion)
-                .apply()
-            downloadId = id
-            downloading = true
-            progress = 0f
-            downloadSpeed = 0L
-            error = null
-        } catch (e: Exception) {
-            downloading = false
-            error = "Could not start download: ${e.message ?: "check network access"}"
         }
     }
     fun discardDownloadedApk() {
