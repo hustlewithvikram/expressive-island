@@ -191,19 +191,66 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             }
         }
         checkUpdates()
-        GithubUpdateTransfer.state.collect { transfer ->
-            downloading = transfer.running
-            progress = transfer.progress
-            downloadSpeed = transfer.speedBytesPerSecond
-            if (transfer.completed) {
-                val completedFile = File(
-                    context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-                    "expressive-island-update.apk",
-                )
-                if (completedFile.exists() && completedFile.length() > 0L) {
-                    apk = completedFile
-                    downloadedUpdate = savedUpdateInfo(prefs, channel)
-                    installDialog = true
+        launch {
+            GithubUpdateTransfer.state.collect { transfer ->
+                downloading = transfer.running
+                progress = transfer.progress
+                downloadSpeed = transfer.speedBytesPerSecond
+                if (transfer.completed) {
+                    val completedFile = File(
+                        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                        "expressive-island-update.apk",
+                    )
+                    if (completedFile.exists() && completedFile.length() > 0L) {
+                        apk = completedFile
+                        downloadedUpdate = savedUpdateInfo(prefs, channel)
+                        installDialog = true
+                    }
+                }
+            }
+        }
+        // Keep compatibility with an in-flight DownloadManager transfer created by older app builds.
+        var legacyLastBytes = 0L
+        var legacyLastTime = SystemClock.elapsedRealtime()
+        while (true) {
+            delay(500L)
+            val id = downloadId
+            if (id < 0L) continue
+            manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (cursor == null || !cursor.moveToFirst()) {
+                    downloading = false
+                } else {
+                    val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    val bytes = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)).coerceAtLeast(0L)
+                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).coerceAtLeast(0L)
+                    val now = SystemClock.elapsedRealtime()
+                    val elapsed = now - legacyLastTime
+                    if (elapsed >= 500L) {
+                        downloadSpeed = (((bytes - legacyLastBytes).coerceAtLeast(0L) * 1000L) / elapsed)
+                        legacyLastBytes = bytes
+                        legacyLastTime = now
+                    }
+                    if (total > 0L) progress = (bytes.toFloat() / total).coerceIn(0f, 1f)
+                    when (status) {
+                        DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> downloading = true
+                        DownloadManager.STATUS_SUCCESSFUL -> {
+                            downloading = false
+                            val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
+                            if (file.exists() && file.length() > 0L) {
+                                apk = file
+                                downloadedUpdate = savedUpdateInfo(prefs, channel)
+                                progress = 1f
+                                installDialog = true
+                            } else error = "Download finished but the APK file is missing. Download it again."
+                        }
+                        DownloadManager.STATUS_FAILED -> {
+                            downloading = false
+                            val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                            error = downloadFailureMessage(reason)
+                            prefs.edit().remove("download_id").apply()
+                            downloadId = -1L
+                        }
+                    }
                 }
             }
         }
