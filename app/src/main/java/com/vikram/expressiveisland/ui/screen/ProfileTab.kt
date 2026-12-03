@@ -364,7 +364,8 @@ private fun LanguageCard(shape: RoundedCornerShape) {
     val selectedLabel = when (currentTag) {
         "en" -> stringResource(R.string.language_english)
         "hi" -> stringResource(R.string.language_hindi)
-        "mr" -> stringResource(R.string.language_marathi)
+        "bn" -> stringResource(R.string.language_bengali)
+        "ta" -> stringResource(R.string.language_tamil)
         else -> stringResource(R.string.language_system_default)
     }
 
@@ -372,7 +373,8 @@ private fun LanguageCard(shape: RoundedCornerShape) {
         LanguageOption("", stringResource(R.string.language_system_default), "system default"),
         LanguageOption("en", stringResource(R.string.language_english), "english en"),
         LanguageOption("hi", stringResource(R.string.language_hindi), "hindi हिन्दी"),
-        LanguageOption("mr", stringResource(R.string.language_marathi), "marathi मराठी"),
+        LanguageOption("bn", stringResource(R.string.language_bengali), "bengali বাংলা bangla"),
+        LanguageOption("ta", stringResource(R.string.language_tamil), "tamil தமிழ்"),
     )
     val filteredLanguages = languages.filter {
         searchQuery.isBlank() ||
