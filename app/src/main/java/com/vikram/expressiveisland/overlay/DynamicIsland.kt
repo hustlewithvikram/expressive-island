@@ -1233,10 +1233,6 @@ internal fun DynamicIsland(
                                             event = e,
                                             onCall = displayedCall,
                                             onAction = dispatchCallAction,
-                                            onAddCall = {
-                                                tapExpanded = false
-                                                onActivate()
-                                            },
                                             onHeightMeasured = { heightDp ->
                                                 if (heightDp > 0 && heightDp != callContentHeightDp) {
                                                     callContentHeightDp = heightDp
