@@ -105,7 +105,9 @@ object CallAudioBus {
 
     private fun AudioManager.isBluetoothCommunicationDevice(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            communicationDevice?.type in setOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET)
+            communicationDevice?.type?.let {
+                it == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it == AudioDeviceInfo.TYPE_BLE_HEADSET
+            } == true
         } else {
             @Suppress("DEPRECATION")
             isBluetoothScoOn
