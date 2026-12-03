@@ -114,13 +114,15 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             var lastTime = SystemClock.elapsedRealtime()
             try {
                 downloadGithubAssetParallel(info.apkUrl, target) { bytes, total ->
-                    progress = if (total > 0L) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
-                    val now = SystemClock.elapsedRealtime()
-                    val elapsed = now - lastTime
-                    if (elapsed >= 500L) {
-                        downloadSpeed = (((bytes - lastBytes).coerceAtLeast(0L) * 1000L) / elapsed)
-                        lastBytes = bytes
-                        lastTime = now
+                    withContext(Dispatchers.Main) {
+                        progress = if (total > 0L) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
+                        val now = SystemClock.elapsedRealtime()
+                        val elapsed = now - lastTime
+                        if (elapsed >= 500L) {
+                            downloadSpeed = (((bytes - lastBytes).coerceAtLeast(0L) * 1000L) / elapsed)
+                            lastBytes = bytes
+                            lastTime = now
+                        }
                     }
                 }
                 apk = target
