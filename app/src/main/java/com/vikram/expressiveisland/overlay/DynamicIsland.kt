@@ -455,7 +455,10 @@ internal fun DynamicIsland(
         (measuredPx / densityContext.density).roundToInt() + 8 +
             if (miniCallOptions?.miniShowActions == true) 20 else 0
     } else 0
-    val miniTrailingWidthDp = maxOf(miniActionsWidthDp, miniDurationWidthDp)
+    // Keep the left avatar balanced by a right-side slot even when outgoing actions are
+    // disabled. Without that empty counterpart, the centered pill shifts the portrait under
+    // the camera notch. Ongoing action-only mode also reserves room for its Hang up button.
+    val miniTrailingWidthDp = maxOf(miniActionsWidthDp, miniDurationWidthDp, miniPhotoWidthDp)
     val miniCallWidthPercent = if (callTiny) {
         val contentWidthDp = if (miniPhotoWidthDp > 0 || miniTrailingWidthDp > 0) {
             MINI_CALL_EDGE_PADDING_DP * 2 + miniPhotoWidthDp + miniCallNotchGapDp + miniTrailingWidthDp
