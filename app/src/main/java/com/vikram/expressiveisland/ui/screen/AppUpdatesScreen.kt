@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vikram.expressiveisland.BuildConfig
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -50,11 +52,10 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
     val installedRunNumber = BuildConfig.BUILD_RUN_NUMBER
     val installedBranch = BuildConfig.BUILD_BRANCH
     var checking by remember { mutableStateOf(false) }
-    var downloading by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0f) }
-    var downloadSpeed by remember { mutableStateOf(0L) }
+    var downloading by remember { mutableStateOf(GithubUpdateTransfer.state.value.running) }
+    var progress by remember { mutableStateOf(GithubUpdateTransfer.state.value.progress) }
+    var downloadSpeed by remember { mutableStateOf(GithubUpdateTransfer.state.value.speedBytesPerSecond) }
     var downloadId by remember { mutableLongStateOf(-1L) }
-    var parallelDownloadJob by remember { mutableStateOf<Job?>(null) }
     var latest by remember { mutableStateOf<UpdateInfo?>(null) }
     var downloadedUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var apk by remember { mutableStateOf<File?>(null) }
@@ -88,7 +89,6 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         if (info.apkUrl.isBlank() || downloading) return
         val target = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
         target.parentFile?.mkdirs()
-        parallelDownloadJob?.cancel()
         downloading = true
         downloadId = -2L // Reserved marker for the app-managed parallel GitHub transfer.
         progress = 0f
@@ -109,22 +109,10 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             .putBoolean("download_complete", false)
             .apply()
 
-        parallelDownloadJob = scope.launch {
-            var lastBytes = 0L
-            var lastTime = SystemClock.elapsedRealtime()
-            try {
-                downloadGithubAssetParallel(info.apkUrl, target) { bytes, total ->
-                    withContext(Dispatchers.Main) {
-                        progress = if (total > 0L) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
-                        val now = SystemClock.elapsedRealtime()
-                        val elapsed = now - lastTime
-                        if (elapsed >= 500L) {
-                            downloadSpeed = (((bytes - lastBytes).coerceAtLeast(0L) * 1000L) / elapsed)
-                            lastBytes = bytes
-                            lastTime = now
-                        }
-                    }
-                }
+        GithubUpdateTransfer.start(
+            url = info.apkUrl,
+            target = target,
+            onComplete = {
                 apk = target
                 downloadedUpdate = info
                 progress = 1f
@@ -132,21 +120,19 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 downloadSpeed = 0L
                 prefs.edit().putBoolean("download_complete", true).apply()
                 installDialog = true
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
+            },
+            onFailure = { message ->
                 downloading = false
                 downloadId = -1L
                 target.delete()
                 File(target.parentFile, "expressive-island-update.apk.parts").deleteRecursively()
                 prefs.edit().remove("download_id").putBoolean("download_complete", false).apply()
-                error = "Could not download the update: ${e.message ?: "check your connection and retry"}"
-            }
-        }
+                error = "Could not download the update: $message"
+            },
+        )
     }
     fun discardDownloadedApk() {
-        parallelDownloadJob?.cancel()
-        parallelDownloadJob = null
+        GithubUpdateTransfer.cancel()
         val prefs = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
         val id = prefs.getLong("download_id", -1L)
         if (id >= 0L) runCatching { (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
@@ -171,7 +157,9 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             prefs.edit().clear().apply()
         } else if (savedId == -2L) {
             val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
-            if (prefs.getBoolean("download_complete", false) && file.exists() && file.length() > 0L) {
+            if (GithubUpdateTransfer.state.value.running) {
+                downloading = true
+            } else if (prefs.getBoolean("download_complete", false) && file.exists() && file.length() > 0L) {
                 downloadId = -2L
                 apk = file
                 downloadedUpdate = savedUpdateInfo(prefs, channel)
@@ -203,48 +191,10 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             }
         }
         checkUpdates()
-        var lastBytes = 0L
-        var lastTime = SystemClock.elapsedRealtime()
-        while (true) {
-            delay(500)
-            val id = downloadId
-            if (id < 0L) continue
-            manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-                if (cursor == null || !cursor.moveToFirst()) {
-                    downloading = false
-                } else {
-                    val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                    val bytes = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)).coerceAtLeast(0L)
-                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).coerceAtLeast(0L)
-                    val now = SystemClock.elapsedRealtime()
-                    val elapsed = now - lastTime
-                    if (elapsed >= 500L) {
-                        downloadSpeed = (((bytes - lastBytes).coerceAtLeast(0L) * 1000L) / elapsed)
-                        lastBytes = bytes; lastTime = now
-                    }
-                    if (total > 0L) progress = (bytes.toFloat() / total).coerceIn(0f, 1f)
-                    when (status) {
-                        DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> downloading = true
-                        DownloadManager.STATUS_SUCCESSFUL -> {
-                            downloading = false
-                            val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
-                            if (file.exists() && file.length() > 0L) {
-                                apk = file
-                                downloadedUpdate = savedUpdateInfo(prefs, channel)
-                                progress = 1f
-                                installDialog = true
-                            } else error = "Download finished but the APK file is missing. Download it again."
-                        }
-                        DownloadManager.STATUS_FAILED -> {
-                            downloading = false
-                            val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                            error = downloadFailureMessage(reason)
-                            prefs.edit().remove("download_id").apply()
-                            downloadId = -1L
-                        }
-                    }
-                }
-            }
+        GithubUpdateTransfer.state.collect { transfer ->
+            downloading = transfer.running
+            progress = transfer.progress
+            downloadSpeed = transfer.speedBytesPerSecond
         }
     }
 
@@ -400,8 +350,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             cancelDialog=false
             val prefs=context.getSharedPreferences("app_update_download",Context.MODE_PRIVATE)
             val id=prefs.getLong("download_id",-1L)
-            parallelDownloadJob?.cancel()
-            parallelDownloadJob = null
+            GithubUpdateTransfer.cancel()
             if(id>=0L) runCatching { (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
             val target=File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"expressive-island-update.apk")
             target.delete()
@@ -427,6 +376,65 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         }) { Text("Install") }},dismissButton={TextButton(onClick={installDialog=false}) { Text("Later") }})
 }
 
+
+private data class GithubTransferUiState(
+    val running: Boolean = false,
+    val progress: Float = 0f,
+    val speedBytesPerSecond: Long = 0L,
+    val completed: Boolean = false,
+)
+
+private object GithubUpdateTransfer {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var job: Job? = null
+    private val _state = MutableStateFlow(GithubTransferUiState())
+    val state = _state.asStateFlow()
+
+    fun start(
+        url: String,
+        target: File,
+        onComplete: () -> Unit,
+        onFailure: (String) -> Unit,
+    ) {
+        if (job?.isActive == true) return
+        _state.value = GithubTransferUiState(running = true)
+        job = scope.launch {
+            var previousBytes = 0L
+            var previousTime = SystemClock.elapsedRealtime()
+            try {
+                downloadGithubAssetParallel(url, target) { bytes, total ->
+                    val now = SystemClock.elapsedRealtime()
+                    val elapsed = now - previousTime
+                    val speed = if (elapsed >= 500L) {
+                        (((bytes - previousBytes).coerceAtLeast(0L) * 1000L) / elapsed).also {
+                            previousBytes = bytes
+                            previousTime = now
+                        }
+                    } else _state.value.speedBytesPerSecond
+                    _state.value = GithubTransferUiState(
+                        running = true,
+                        progress = if (total > 0L) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f,
+                        speedBytesPerSecond = speed,
+                    )
+                }
+                _state.value = GithubTransferUiState(progress = 1f, completed = true)
+                onComplete()
+            } catch (cancelled: CancellationException) {
+                _state.value = GithubTransferUiState()
+                throw cancelled
+            } catch (e: Exception) {
+                _state.value = GithubTransferUiState()
+                onFailure(e.message ?: "check your connection and retry")
+            }
+        }
+    }
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        _state.value = GithubTransferUiState()
+    }
+}
 
 /**
  * GitHub release assets are served by a CDN that supports HTTP byte ranges. Fetch a one-byte
