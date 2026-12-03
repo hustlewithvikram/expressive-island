@@ -453,7 +453,7 @@ internal fun DynamicIsland(
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
         }.measureText(miniDurationLabel)
         (measuredPx / densityContext.density).roundToInt() + 8 +
-            if (miniCallOptions.miniShowActions) 20 else 0
+            if (miniCallOptions?.miniShowActions == true) 20 else 0
     } else 0
     val miniTrailingWidthDp = maxOf(miniActionsWidthDp, miniDurationWidthDp)
     val miniCallWidthPercent = if (callTiny) {
