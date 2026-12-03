@@ -306,7 +306,7 @@ internal fun PhoneTileScreen(
                 SettingsToggleCard(
                     shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp, topStart = 4.dp, topEnd = 4.dp),
                     title = stringResource(R.string.phone_button_labels_title),
-                    description = "Show Answer and Hang up text beside their icons.",
+                    description = "Show or hide text labels on expanded call buttons.",
                     checked = settings.showButtonLabels,
                     onCheckedChange = viewModel::setPhoneShowButtonLabels,
                 )
@@ -354,6 +354,14 @@ internal fun PhoneTileScreen(
                 )
                 }
 
+                SettingsToggleCard(
+                    shape = RoundedCornerShape(24.dp),
+                    title = "Show button labels",
+                    description = "Show or hide text labels on the expanded call controls.",
+                    checked = settings.showButtonLabels,
+                    onCheckedChange = viewModel::setPhoneShowButtonLabels,
+                )
+
                 SectionLabel("Outgoing hang-up colour")
                 ColorPickerCard(
                     label = stringResource(R.string.phone_hangup_color_label),
@@ -400,6 +408,13 @@ internal fun PhoneTileScreen(
                     description = "Show the in-call controls and Hang up action.",
                     checked = expandedShowActions,
                     onCheckedChange = { viewModel.setPhoneShowActions(callState, it) },
+                )
+                SettingsToggleCard(
+                    shape = RoundedCornerShape(4.dp),
+                    title = "Show button labels",
+                    description = "Show or hide text labels on the expanded call controls.",
+                    checked = settings.showButtonLabels,
+                    onCheckedChange = viewModel::setPhoneShowButtonLabels,
                 )
 
                 SettingsToggleCard(
