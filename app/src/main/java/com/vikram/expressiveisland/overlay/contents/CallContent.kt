@@ -252,7 +252,7 @@ fun CallSingleRowContent(
                 val fill = call.hangUpColor.resolve()
                 CallCircleButton(
                     icon = Icons.Rounded.CallEnd,
-                    description = if (onCall?.outgoing == true) "Cancel call" else "Hang up",
+                    description = if (onCall?.outgoing == true) "Hang up" else "Hang up",
                     container = fill,
                     content = if (fill.luminance() > 0.5f) PillTextColorDark else PillTextColor,
                     onClick = { onAction(hangUp) },
@@ -553,12 +553,11 @@ fun MiniCallContent(
         else "%02d:%02d".format(minutes, seconds)
     } else null
     val showDuration = call.miniShowDuration && duration != null
-    // On connected calls, the mini actions toggle controls the compact red hang-up indicator.
-    // It is an affordance beside the timer, not a replacement for the live duration.
-    val showOngoingHangUpAction = !incoming && onCall?.outgoing != true && call.miniShowActions && hangUp != null
     val answer = event.actions.firstOrNull { it.answer }
     val hangUp = event.actions.firstOrNull { it.destructive }
         ?: event.actions.firstOrNull { !it.answer }
+    // Keep the real Hang up action available independently of the duration visibility toggle.
+    val showOngoingHangUpAction = !incoming && onCall?.outgoing != true && call.miniShowActions && hangUp != null
     val showIncomingActions = incoming && call.miniShowActions && (answer != null || hangUp != null)
     val showOutgoingAction = !incoming && onCall?.outgoing == true && call.miniShowActions && hangUp != null
     val avatarSize = photoWidthDp.coerceAtMost((heightDp - 16).coerceAtLeast(24)).dp
@@ -626,7 +625,7 @@ fun MiniCallContent(
                             val fill = call.hangUpColor.resolve()
                             MiniCallActionButton(
                                 icon = Icons.Rounded.CallEnd,
-                                description = "Cancel call",
+                                description = "Hang up",
                                 container = fill,
                                 content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
                                 onClick = { onAction(hangUp!!) },
