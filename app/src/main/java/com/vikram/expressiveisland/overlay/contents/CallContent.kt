@@ -589,8 +589,12 @@ fun MiniCallContent(
                 modifier = Modifier
                     .width(trailingWidthDp.dp)
                     .fillMaxSize()
-                    .padding(vertical = MINI_CALL_EDGE_PADDING_DP.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(
+                        end = MINI_CALL_EDGE_PADDING_DP.dp,
+                        top = MINI_CALL_EDGE_PADDING_DP.dp,
+                        bottom = MINI_CALL_EDGE_PADDING_DP.dp,
+                    ),
+                contentAlignment = Alignment.CenterEnd,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
