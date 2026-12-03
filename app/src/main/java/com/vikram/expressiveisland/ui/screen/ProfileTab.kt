@@ -361,6 +361,14 @@ private fun LanguageCard(shape: RoundedCornerShape) {
     val appLocales = AppCompatDelegate.getApplicationLocales().toLanguageTags()
     val currentTag = appLocales.substringBefore(',').substringBefore('-').ifBlank { "" }
 
+    // Users who previously selected Marathi should fall back to the device language now that
+    // the Marathi locale has been removed from the supported language list.
+    LaunchedEffect(currentTag) {
+        if (currentTag == "mr") {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+        }
+    }
+
     val selectedLabel = when (currentTag) {
         "en" -> stringResource(R.string.language_english)
         "hi" -> stringResource(R.string.language_hindi)
