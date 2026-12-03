@@ -5,7 +5,8 @@
     <string name="language_system_default">System default</string>
     <string name="language_english">English</string>
     <string name="language_hindi">Hindi</string>
-    <string name="language_marathi">Marathi</string>
+    <string name="language_bengali">Bengali</string>
+    <string name="language_tamil">Tamil</string>
     <string name="language_selected">Selected</string>
     <string name="language_search_hint">Search languages</string>
     <string name="language_clear_search">Clear search</string>
