@@ -359,7 +359,12 @@ private fun LanguageCard(shape: RoundedCornerShape) {
     var sheetVisible by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val appLocales = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-    val currentTag = appLocales.substringBefore(',').ifBlank { "" }
+    val storedTag = appLocales.substringBefore(',').ifBlank { "" }
+    val currentTag = when (storedTag) {
+        "en" -> "en-US"
+        "hi" -> "hi-IN"
+        else -> storedTag
+    }
 
     // Older builds exposed Bengali and Tamil before the country/region picker was introduced.
     // Return those selections to the device locale instead of leaving a stale unsupported choice.

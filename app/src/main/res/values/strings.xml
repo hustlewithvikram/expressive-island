@@ -687,10 +687,10 @@
     <string name="profile_permissions_title">Permission details</string>
     <string name="profile_permissions_subtitle">What each permission is for, and what it is not</string>
     <string name="permission_details_optional">Optional</string>
-    <string name="permission_details_intro">Expressive Island draws an island over your screen, so it asks for a few sensitive-looking permissions. Here is exactly what each one is used for — the list below is the whole manifest, nothing is left out. Everything happens on your device: the app has no internet permission at all, so nothing can be uploaded, there is no analytics or tracking of any kind, and it never asks Android which apps you have installed.</string>
+    <string name="permission_details_intro">Expressive Island draws an island over your screen, so it asks for a few sensitive-looking permissions. Here is exactly what each one is used for — the list below is the whole manifest, nothing is left out. Your notification and call data stays on your device. Internet access is used only when you check for or download an app update from GitHub. There is no analytics or tracking, and the app never asks Android for a list of installed apps.</string>
     <string name="permission_details_uses">What it is used for</string>
     <string name="permission_details_footer_title">Check it yourself</string>
-    <string name="permission_details_footer">The app is fully open source. Every permission above is declared in the manifest, and you can read the code that uses it on GitHub — including the fact that no network calls are ever made.</string>
+    <string name="permission_details_footer">The app is fully open source. Every permission above is declared in the manifest, and you can read the code that uses it on GitHub. The only network requests are the update checks and APK downloads you initiate.</string>
     <string name="profile_github_title">Open GitHub repository</string>
     <string name="profile_github_subtitle">View the source code and releases</string>
     <string name="profile_github_project_url">https://github.com/hustlewithvikram/expressive-island</string>
