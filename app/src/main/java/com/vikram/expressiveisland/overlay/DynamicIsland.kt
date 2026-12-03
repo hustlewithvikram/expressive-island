@@ -459,10 +459,10 @@ internal fun DynamicIsland(
             (measuredPx / densityContext.density).roundToInt()
         } else 0
         // Hang up is a real compact action beside the timer, or by itself when duration is hidden.
-        durationWidthDp + if (
+        durationWidthDp + (if (
             miniCallOptions?.miniShowActions == true &&
             miniCallActions.any { it.destructive || !it.answer }
-        ) 40 else 0 + MINI_CALL_EDGE_PADDING_DP
+        ) 40 else 0) + MINI_CALL_EDGE_PADDING_DP
     } else 0
     // Keep the left avatar balanced by a right-side slot even when outgoing actions are
     // disabled. Without that empty counterpart, the centered pill shifts the portrait under
