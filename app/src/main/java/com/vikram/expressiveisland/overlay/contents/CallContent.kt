@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.OpenInNew
@@ -324,12 +325,16 @@ fun CallExpandedContent(
         ?: event.actions.firstOrNull { !it.answer }
     val liveMuted by CallAudioBus.muted.collectAsStateWithLifecycle()
     val liveSpeakerOn by CallAudioBus.speakerOn.collectAsStateWithLifecycle()
+    val liveBluetoothOn by CallAudioBus.bluetoothOn.collectAsStateWithLifecycle()
+    val bluetoothAvailable by CallAudioBus.bluetoothAvailable.collectAsStateWithLifecycle()
     var previewMuted by remember(event.detail) { mutableStateOf(false) }
     var previewSpeakerOn by remember(event.detail) { mutableStateOf(false) }
+    var previewBluetoothOn by remember(event.detail) { mutableStateOf(false) }
     var previewHeld by remember(event.detail) { mutableStateOf(false) }
     val isPreview = event.id == -1L
     val muted = if (isPreview) previewMuted else liveMuted
     val speakerOn = if (isPreview) previewSpeakerOn else liveSpeakerOn
+    val bluetoothOn = if (isPreview) previewBluetoothOn else liveBluetoothOn
     val activeFill = call.otherButtonColor.resolve()
 
     LaunchedEffect(isPreview) {
@@ -418,6 +423,7 @@ fun CallExpandedContent(
                     label = "Mute",
                     active = muted,
                     activeColor = activeFill,
+                    showLabel = call.showButtonLabels,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (isPreview) previewMuted = !previewMuted
@@ -429,42 +435,41 @@ fun CallExpandedContent(
                     label = "Speaker",
                     active = speakerOn,
                     activeColor = activeFill,
+                    showLabel = call.showButtonLabels,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (isPreview) previewSpeakerOn = !previewSpeakerOn
                         else CallAudioBus.toggleSpeaker(context)
                     },
                 )
-                CallControlButton(
-                    icon = Icons.Rounded.PersonAdd,
-                    label = "Add call",
-                    active = false,
-                    activeColor = activeFill,
-                    modifier = Modifier.weight(1f),
-                    onClick = onAddCall,
-                )
-                CallControlButton(
-                    icon = if (holdAction != null && holdAction.label.contains("resume", true)) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                    label = if (holdAction != null) {
-                        if (holdAction.label.contains("resume", true)) "Resume" else "Hold"
-                    } else "Open",
-                    active = holdAction != null && holdAction.label.contains("resume", true),
-                    activeColor = activeFill,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        if (isPreview) {
-                            previewHeld = !previewHeld
-                        } else if (holdAction != null) {
-                            onAction(holdAction)
-                        } else {
-                            try {
-                                event.contentIntent?.send()
-                            } catch (_: android.app.PendingIntent.CanceledException) {
-                                // The dialer's activity may no longer be available.
-                            }
-                        }
-                    },
-                )
+                if (bluetoothAvailable || isPreview) {
+                    CallControlButton(
+                        icon = Icons.Rounded.Bluetooth,
+                        label = "Bluetooth",
+                        active = bluetoothOn,
+                        activeColor = activeFill,
+                        showLabel = call.showButtonLabels,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (isPreview) previewBluetoothOn = !previewBluetoothOn
+                            else CallAudioBus.toggleBluetooth(context)
+                        },
+                    )
+                }
+                if (holdAction != null || isPreview) {
+                    CallControlButton(
+                        icon = if (holdAction?.label?.contains("resume", true) == true || (isPreview && previewHeld)) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        label = if (holdAction?.label?.contains("resume", true) == true || (isPreview && previewHeld)) "Resume" else "Hold",
+                        active = holdAction?.label?.contains("resume", true) == true || (isPreview && previewHeld),
+                        activeColor = activeFill,
+                        showLabel = call.showButtonLabels,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (isPreview) previewHeld = !previewHeld
+                            else holdAction?.let(onAction)
+                        },
+                    )
+                }
             }
         }
 
@@ -494,10 +499,12 @@ fun CallExpandedContent(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(Icons.Rounded.CallEnd, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text(
-                            if (onCall?.outgoing == true) "Cancel call" else stringResource(R.string.phone_hang_up),
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        if (call.showButtonLabels) {
+                            Text(
+                                stringResource(R.string.phone_hang_up),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
@@ -548,7 +555,7 @@ fun MiniCallContent(
     val showDuration = call.miniShowDuration && duration != null
     // On connected calls, the mini actions toggle controls the compact red hang-up indicator.
     // It is an affordance beside the timer, not a replacement for the live duration.
-    val showOngoingHangUpIndicator = !incoming && onCall?.outgoing != true && call.miniShowActions
+    val showOngoingHangUpAction = !incoming && onCall?.outgoing != true && call.miniShowActions && hangUp != null
     val answer = event.actions.firstOrNull { it.answer }
     val hangUp = event.actions.firstOrNull { it.destructive }
         ?: event.actions.firstOrNull { !it.answer }
@@ -590,7 +597,7 @@ fun MiniCallContent(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     when {
                         showIncomingActions -> {
@@ -625,21 +632,25 @@ fun MiniCallContent(
                                 onClick = { onAction(hangUp!!) },
                             )
                         }
-                        showDuration -> {
-                            Text(
-                                text = duration!!,
-                                color = LocalContentColor.current,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                            if (showOngoingHangUpIndicator) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CallEnd,
-                                    contentDescription = "Hang up",
-                                    tint = Color.Red,
-                                    modifier = Modifier.size(14.dp),
+                        showDuration || showOngoingHangUpAction -> {
+                            if (showDuration) {
+                                Text(
+                                    text = duration!!,
+                                    color = LocalContentColor.current,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            if (showOngoingHangUpAction) {
+                                val fill = call.hangUpColor.resolve()
+                                MiniCallActionButton(
+                                    icon = Icons.Rounded.CallEnd,
+                                    description = "Hang up",
+                                    container = fill,
+                                    content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
+                                    onClick = { onAction(hangUp!!) },
                                 )
                             }
                         }
@@ -696,6 +707,7 @@ private fun CallControlButton(
     active: Boolean,
     activeColor: Color,
     modifier: Modifier = Modifier,
+    showLabel: Boolean = true,
     onClick: () -> Unit,
 ) {
     val fill = if (active) activeColor else Color(0xFFE2E8FF)
@@ -731,7 +743,7 @@ private fun CallControlButton(
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
             Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            if (showLabel) Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
