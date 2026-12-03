@@ -146,6 +146,12 @@ fun TestingScreen(contentPadding: PaddingValues) {
                 title = stringResource(R.string.action_send_test_incoming_call),
                 onClick = { TestCaller.toggle(context, TestCaller.Kind.INCOMING) },
             )
+            
+            TestCard(
+                icon = Icons.Rounded.Call,
+                title = "Test outgoing call pill",
+                onClick = { TestCaller.toggle(context, TestCaller.Kind.OUTGOING) },
+            )
         }
     }
 }
