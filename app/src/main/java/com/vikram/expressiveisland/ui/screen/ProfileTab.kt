@@ -145,8 +145,16 @@ fun ProfileTab(
     AnimatedContent(
         targetState = route,
         transitionSpec = {
-            val dir = if (targetState != ProfileRoute.List) 1 else -1
-
+            // Nested destinations move forward when their depth increases and reverse when
+            // returning to their parent. Checking only for List made PermissionDetails -> Access
+            // and Changelog -> About animate in the wrong direction.
+            fun depth(value: ProfileRoute): Int = when (value) {
+                ProfileRoute.List -> 0
+                ProfileRoute.Access, ProfileRoute.TestingTriggers, ProfileRoute.About,
+                ProfileRoute.AppUpdates -> 1
+                ProfileRoute.PermissionDetails, ProfileRoute.Changelog -> 2
+            }
+            val dir = if (depth(targetState) > depth(initialState)) 1 else -1
             pageTransition(
                 viewModel.appearance.value.pageTransitionStyle,
                 dir,
