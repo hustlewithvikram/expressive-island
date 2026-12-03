@@ -470,7 +470,7 @@ internal fun DynamicIsland(
     val miniTrailingWidthDp = maxOf(miniActionsWidthDp, miniDurationWidthDp, miniPhotoWidthDp)
     val miniCallWidthPercent = if (callTiny) {
         val contentWidthDp = if (miniPhotoWidthDp > 0 || miniTrailingWidthDp > 0) {
-            MINI_CALL_EDGE_PADDING_DP * 2 + miniPhotoWidthDp + miniCallNotchGapDp + miniTrailingWidthDp
+            MINI_CALL_EDGE_PADDING_DP + miniPhotoWidthDp + miniCallNotchGapDp + miniTrailingWidthDp
         } else 30
         ceil(contentWidthDp.toFloat() / displayWidthDp.toFloat() * 100f).toInt().coerceIn(16, 95)
     } else collapsed.widthPercent
