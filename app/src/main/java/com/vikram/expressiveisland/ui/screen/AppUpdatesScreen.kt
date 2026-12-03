@@ -95,6 +95,13 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         downloadSpeed = 0L
         error = null
         val prefs = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
+        val previousDownloadId = prefs.getLong("download_id", -1L)
+        if (previousDownloadId >= 0L) {
+            runCatching {
+                (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(previousDownloadId)
+            }
+        }
+        target.delete()
         prefs.edit()
             .putLong("download_id", -2L)
             .putString("download_url", info.apkUrl)
