@@ -440,8 +440,10 @@ internal fun DynamicIsland(
             miniCallActions.any { it.destructive || !it.answer } -> 1
         else -> 0
     }
+    // The trailing slot includes an 8dp inner end inset so duration and call actions
+    // have the same breathing room as the avatar side.
     val miniActionsWidthDp = if (miniActionCount > 0) {
-        miniActionCount * 30 + (miniActionCount - 1) * 6
+        miniActionCount * 30 + (miniActionCount - 1) * 6 + MINI_CALL_EDGE_PADDING_DP
     } else 0
     val miniDurationWidthDp = if (
         callTiny && !callIncoming && displayedCall?.outgoing != true &&
@@ -460,7 +462,7 @@ internal fun DynamicIsland(
         durationWidthDp + if (
             miniCallOptions?.miniShowActions == true &&
             miniCallActions.any { it.destructive || !it.answer }
-        ) 40 else 0
+        ) 40 else 0 + MINI_CALL_EDGE_PADDING_DP
     } else 0
     // Keep the left avatar balanced by a right-side slot even when outgoing actions are
     // disabled. Without that empty counterpart, the centered pill shifts the portrait under
