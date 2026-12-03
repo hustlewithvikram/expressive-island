@@ -606,7 +606,7 @@ private suspend fun downloadGithubAssetParallel(
                                         if (count < 0) break
                                         output.write(buffer, 0, count)
                                         partBytes += count
-                                        val all = completedBytes.addAndGet(count)
+                                        val all = completedBytes.addAndGet(count.toLong())
                                         report(all, totalBytes)
                                     }
                                 }
