@@ -195,6 +195,17 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             downloading = transfer.running
             progress = transfer.progress
             downloadSpeed = transfer.speedBytesPerSecond
+            if (transfer.completed) {
+                val completedFile = File(
+                    context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                    "expressive-island-update.apk",
+                )
+                if (completedFile.exists() && completedFile.length() > 0L) {
+                    apk = completedFile
+                    downloadedUpdate = savedUpdateInfo(prefs, channel)
+                    installDialog = true
+                }
+            }
         }
     }
 
@@ -405,15 +416,17 @@ private object GithubUpdateTransfer {
                 downloadGithubAssetParallel(url, target) { bytes, total ->
                     val now = SystemClock.elapsedRealtime()
                     val elapsed = now - previousTime
-                    val speed = if (elapsed >= 500L) {
-                        (((bytes - previousBytes).coerceAtLeast(0L) * 1000L) / elapsed).also {
+                    val current = _state.value
+                    val speed = if (elapsed >= 500L && bytes >= previousBytes) {
+                        (((bytes - previousBytes) * 1000L) / elapsed).also {
                             previousBytes = bytes
                             previousTime = now
                         }
-                    } else _state.value.speedBytesPerSecond
+                    } else current.speedBytesPerSecond
+                    val reportedProgress = if (total > 0L) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
                     _state.value = GithubTransferUiState(
                         running = true,
-                        progress = if (total > 0L) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f,
+                        progress = maxOf(current.progress, reportedProgress),
                         speedBytesPerSecond = speed,
                     )
                 }
