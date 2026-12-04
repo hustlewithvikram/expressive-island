@@ -37,6 +37,7 @@ object JsonSettings {
     const val SATELLITE_RING = "satelliteRing"
     const val ASSISTANT_INTEGRATION = "assistantIntegration"
     const val DOWNLOAD_TILE = "downloadTile"
+    const val TORCH_TILE = "torchTile"
     const val ASSISTANT_TILE = "assistantTile"
     const val APPS = "apps"
     const val RECENT_COLORS = "recentColors"
