@@ -2474,7 +2474,7 @@ class IslandOverlayController(private val context: Context) {
             // Reuse IslandEvent.normalOnly so DynamicIsland suppresses both its expanded surface
             // and tap-to-expand handling, exactly like Apps > Normal only.
             val isPillOnlySystemEvent =
-                (signal as? CutoutSignal.System)?.type in PILL_ONLY_SYSTEM_EVENTS
+                (signal as? CutoutSignal.System)?.let { !it.isTest && it.type in PILL_ONLY_SYSTEM_EVENTS } == true
             val normalOnly = signal.sourcePackage() in normalOnlyApps || isPillOnlySystemEvent
             val autoExpand = if (isNoExpandLandscape || normalOnly) false else rawAutoExpand
 
