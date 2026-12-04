@@ -2182,6 +2182,7 @@ class IslandOverlayController(private val context: Context) {
         // Compose island uses; otherwise the slider is clipped by the smaller host window.
         if (
             expanded && (
+                event?.torchTile == true ||
                 event?.systemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
                 event?.systemEventType == SystemEventType.FLASHLIGHT_DISABLED
             )
