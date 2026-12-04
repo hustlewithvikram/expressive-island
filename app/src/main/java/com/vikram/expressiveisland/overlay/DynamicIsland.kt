@@ -588,9 +588,9 @@ internal fun DynamicIsland(
             displayedSystemEventType == SystemEventType.FLASHLIGHT_DISABLED
         )
     ) {
-        // Only the expanded torch surface gets extra height. The collapsed event must retain
-        // the exact configured collapsed dimensions like every other system-event pill.
-        136
+        // Keep the torch controls comfortably clear of the notch without leaving
+        // the large unused area that the previous 136dp reserve created.
+        100
     } else if (displayedSystemEventType != null) {
         0
     } else {
