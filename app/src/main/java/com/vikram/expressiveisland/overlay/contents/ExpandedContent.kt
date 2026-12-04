@@ -46,6 +46,14 @@ fun ExpandedContent(
     val currentWifiState = wifiState
     val currentHeadphonesState = headphonesState
 
+    if (event.torchTile) {
+        val torchState by com.vikram.expressiveisland.core.TorchStateBus.state.collectAsStateWithLifecycle()
+        SystemEventExpandedContent(
+            type = if (torchState.isOn) SystemEventType.FLASHLIGHT_ENABLED else SystemEventType.FLASHLIGHT_DISABLED,
+        )
+        return
+    }
+
     // Torch is a system control, not notification content. Give it priority over
     // notification/media/timer renderers so its controls cannot be swallowed by them.
     if (
