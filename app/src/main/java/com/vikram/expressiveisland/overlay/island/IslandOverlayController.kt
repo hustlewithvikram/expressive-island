@@ -1174,25 +1174,59 @@ class IslandOverlayController(private val context: Context) {
         TorchStateBus.state.collect { state -> syncTorchTile(state) }
     }
 
+    private fun observeTorchTileSettings() = scope.launch {
+        torchTilePreferences.settings.collect { settings ->
+            torchTileSettings = settings
+            syncTorchTile(TorchStateBus.state.value)
+        }
+    }
+
+    private fun removeTorchTile() {
+        torchTimeoutJob?.cancel()
+        torchTimeoutJob = null
+        lastTorchEvent = null
+        waitingSatelliteEvents.removeAll { it.event.torchTile }
+        if (satelliteEvent.value?.torchTile == true) clearSatellite(promoteWaiting = true)
+        if (currentEvent.value?.torchTile == true && !previewPinned) {
+            dismissJob?.cancel()
+            currentDeadlineMs = null
+            currentEvent.value = null
+            currentSystemEventType = null
+            expanded = false
+            restoreActiveState()
+            syncWindowSize()
+        }
+    }
+
+    private fun armTorchTimeout(event: IslandEvent) {
+        torchTimeoutJob?.cancel()
+        val seconds = torchTileSettings.timeoutSeconds
+        if (!torchTileSettings.alwaysOn || seconds <= 0) return
+        if (currentEvent.value?.torchTile != true && satelliteEvent.value?.torchTile != true) return
+        torchTimeoutJob = scope.launch {
+            delay(seconds * 1_000L)
+            if (lastTorchEvent?.id != event.id) return@launch
+            removeTorchTile()
+            restoreActiveState()
+            syncWindowSize()
+        }
+    }
+
     /**
      * The Torch tile represents availability of the control, not whether the flash is currently
      * lit. It therefore remains active in the OFF state and is refreshed in-place as hardware
      * state/strength changes. Existing collapsed-pill rendering is intentionally untouched.
      */
     private fun syncTorchTile(state: com.vikram.expressiveisland.core.TorchState) {
-        if (tileEnabled[DynamicTile.TORCH] == false || !behaviourState.value.cutoutEnabled) {
-            lastTorchEvent = null
-            waitingSatelliteEvents.removeAll { it.event.torchTile }
-            if (satelliteEvent.value?.torchTile == true) clearSatellite(promoteWaiting = true)
-            if (currentEvent.value?.torchTile == true && !previewPinned) {
-                currentEvent.value = null
-                currentSystemEventType = null
-                expanded = false
-                restoreActiveState()
-                syncWindowSize()
-            }
+        if (tileEnabled[DynamicTile.TORCH] == false ||
+            !behaviourState.value.cutoutEnabled ||
+            (!torchTileSettings.alwaysOn && !state.isOn)
+        ) {
+            removeTorchTile()
             return
         }
+        torchTimeoutJob?.cancel()
+        torchTimeoutJob = null
 
         val eventType = if (state.isOn) SystemEventType.FLASHLIGHT_ENABLED else SystemEventType.FLASHLIGHT_DISABLED
         val event = resolver.resolve(
@@ -1224,10 +1258,14 @@ class IslandOverlayController(private val context: Context) {
 
         when {
             currentEvent.value?.torchTile == true -> {
-                currentEvent.value = event.copy(id = currentEvent.value!!.id)
+                val updated = event.copy(id = currentEvent.value!!.id)
+                currentEvent.value = updated
+                armTorchTimeout(updated)
             }
             satelliteEvent.value?.torchTile == true -> {
-                satelliteEvent.value = event.copy(id = satelliteEvent.value!!.id)
+                val updated = event.copy(id = satelliteEvent.value!!.id)
+                satelliteEvent.value = updated
+                armTorchTimeout(updated)
             }
             waitingSatelliteEvents.any { it.event.torchTile } -> {
                 val index = waitingSatelliteEvents.indexOfFirst { it.event.torchTile }
@@ -1239,10 +1277,12 @@ class IslandOverlayController(private val context: Context) {
                 currentSystemEventType = null
                 expanded = false
                 currentEvent.value = event
+                armTorchTimeout(event)
                 syncWindowSize()
             }
             satelliteEvent.value == null && currentEvent.value?.let { satelliteAllowed(it, event) } == true -> {
                 parkInSatellite(event, null)
+                armTorchTimeout(event)
                 syncWindowSize()
             }
             else -> enqueueWaitingSatellite(event, null)
@@ -1559,7 +1599,8 @@ class IslandOverlayController(private val context: Context) {
 
     /** Any live tile (music, a call, a running timer, or assistant) is currently pinned up. */
     private fun isPinnedLiveTile(): Boolean =
-        isPinnedMusic() || isPinnedCall() || isPinnedTimer() || isPinnedDownload() || isPinnedAssistant()
+        isPinnedMusic() || isPinnedCall() || isPinnedTimer() || isPinnedDownload() || isPinnedAssistant() ||
+            (currentEvent.value?.torchTile == true && torchTileSettings.alwaysOn && torchTileSettings.timeoutSeconds == 0)
 
     private fun observeLayout() = scope.launch {
         layoutPreferences.layout.collect { layout ->
@@ -3404,6 +3445,10 @@ class IslandOverlayController(private val context: Context) {
             ) {
                 assistantActive = false
                 lastAssistantEvent = null
+            }
+            if (currentEvent.value?.torchTile == true && torchTileSettings.timeoutSeconds > 0) {
+                lastTorchEvent = null
+                waitingSatelliteEvents.removeAll { it.event.torchTile }
             }
             val livePill = livePillToReturnTo()
             when {
