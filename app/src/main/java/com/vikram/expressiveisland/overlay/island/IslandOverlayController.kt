@@ -1221,7 +1221,7 @@ class IslandOverlayController(private val context: Context) {
     private fun syncTorchTile(state: com.vikram.expressiveisland.core.TorchState) {
         if (tileEnabled[DynamicTile.TORCH] == false ||
             !behaviourState.value.cutoutEnabled ||
-            (!torchTileSettings.alwaysOn && !state.isOn)
+            !state.isOn
         ) {
             removeTorchTile()
             return
@@ -2403,9 +2403,14 @@ class IslandOverlayController(private val context: Context) {
 
             // Skip system events the user disabled for the pill.
             if (signal is CutoutSignal.System && !signal.isTest &&
-                tileEnabled[DynamicTile.TORCH] != false &&
-                (signal.type == SystemEventType.FLASHLIGHT_ENABLED ||
-                    (signal.type == SystemEventType.FLASHLIGHT_DISABLED && torchTileSettings.alwaysOn))
+                signal.type in setOf(SystemEventType.FLASHLIGHT_ENABLED, SystemEventType.FLASHLIGHT_DISABLED) &&
+                tileEnabled[DynamicTile.TORCH] == false
+            ) return@collect
+            // When the tile is enabled, its live ON state is rendered by syncTorchTile().
+            // OFF is always a short, dismissible system event — AOD must never pin it.
+            if (signal is CutoutSignal.System && !signal.isTest &&
+                signal.type == SystemEventType.FLASHLIGHT_ENABLED &&
+                tileEnabled[DynamicTile.TORCH] != false
             ) return@collect
             if (signal is CutoutSignal.System && !signal.isTest && eventEnabled[signal.type] == false) return@collect
             // Skip now-playing media when the music tile is turned off.
@@ -3436,11 +3441,17 @@ class IslandOverlayController(private val context: Context) {
         // A system event with its own duration override wins; everything else uses the global normal.
         val isTorchSystemEvent = currentSystemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
             currentSystemEventType == SystemEventType.FLASHLIGHT_DISABLED
-        if (isTorchSystemEvent && !torchTileSettings.alwaysOn && torchTileSettings.timeoutSeconds <= 0) {
+        if (currentSystemEventType == SystemEventType.FLASHLIGHT_DISABLED) {
+            // The OFF transition is never a live tile; always dismiss it after three seconds.
+        } else if (currentSystemEventType == SystemEventType.FLASHLIGHT_ENABLED &&
+            !torchTileSettings.alwaysOn && torchTileSettings.timeoutSeconds <= 0
+        ) {
             return
         }
         val seconds = when {
-            isTorchSystemEvent && !torchTileSettings.alwaysOn -> torchTileSettings.timeoutSeconds
+            currentSystemEventType == SystemEventType.FLASHLIGHT_DISABLED -> 3
+            currentSystemEventType == SystemEventType.FLASHLIGHT_ENABLED && !torchTileSettings.alwaysOn ->
+                torchTileSettings.timeoutSeconds
             currentEvent.value?.assistant?.interactivePanel == true &&
                 assistantSettings.activationMode == com.vikram.expressiveisland.data.AssistantActivationMode.MANUAL ->
                 assistantSettings.manualPillToHiddenTimeoutSeconds
