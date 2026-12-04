@@ -1107,6 +1107,7 @@ class IslandOverlayController(private val context: Context) {
             } else if (it.cutoutEnabled && !previewPinned && currentEvent.value == null) {
                 restoreActiveState()
             }
+            if (it.cutoutEnabled) syncTorchTile(TorchStateBus.state.value)
             refreshPinnedPreview()
             refreshPreviewSatellite()
             replayAnimationPreview()
