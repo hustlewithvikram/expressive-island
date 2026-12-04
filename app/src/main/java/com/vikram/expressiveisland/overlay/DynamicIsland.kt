@@ -583,6 +583,7 @@ internal fun DynamicIsland(
     // Their content must adapt inside that fixed shell instead of growing it per event type.
     val heightBonus = if (
         isExpanded && (
+            shownEvent?.torchTile == true ||
             displayedSystemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
             displayedSystemEventType == SystemEventType.FLASHLIGHT_DISABLED
         )
