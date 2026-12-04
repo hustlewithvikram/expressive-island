@@ -52,6 +52,7 @@ import com.vikram.expressiveisland.core.OnCallBus
 import com.vikram.expressiveisland.core.OnCall
 import com.vikram.expressiveisland.core.RunningTimerBus
 import com.vikram.expressiveisland.core.SystemEventType
+import com.vikram.expressiveisland.core.TorchStateBus
 import com.vikram.expressiveisland.data.AppPreferences
 import com.vikram.expressiveisland.data.AppearancePreferences
 import com.vikram.expressiveisland.data.AppearanceSettings
@@ -323,6 +324,7 @@ class IslandOverlayController(private val context: Context) {
     private var lastDownloadEvent: IslandEvent? = null
     private var assistantActive = false
     private var lastAssistantEvent: IslandEvent? = null
+    private var lastTorchEvent: IslandEvent? = null
 
     // Settings preview presentation is centralised in PreviewRenderer. Notification-related
     // settings use a real notification-shaped event so icon mode, stroke, app header, timestamp,
@@ -527,6 +529,7 @@ class IslandOverlayController(private val context: Context) {
         observeEventDynamicColorRole()
         observeEventDynamicColorOpacity()
         observeTilePreferences()
+        observeTorchState()
         observeAppPreferences()
         observePermissionDotSettings()
         observeMusicSettings()
@@ -685,6 +688,13 @@ class IslandOverlayController(private val context: Context) {
             downloadActive && lastDownloadEvent != null && isPersistentTileActive(lastDownloadEvent!!) -> {
                 dismissJob?.cancel()
                 currentEvent.value = lastDownloadEvent
+            }
+
+            lastTorchEvent != null && isPersistentTileActive(lastTorchEvent!!) -> {
+                dismissJob?.cancel()
+                currentSystemEventType = null
+                expanded = false
+                currentEvent.value = lastTorchEvent
             }
 
             savedEventBeforeHide != null -> {
@@ -1149,6 +1159,86 @@ class IslandOverlayController(private val context: Context) {
             tileEnabled = enabled + (DynamicTile.PHONE to phoneSettings.anyCallStateEnabled)
             pruneSatellite()
             handleTileAvailabilityChanged()
+            syncTorchTile(TorchStateBus.state.value)
+        }
+    }
+
+    private fun observeTorchState() = scope.launch {
+        TorchStateBus.state.collect { state -> syncTorchTile(state) }
+    }
+
+    /**
+     * The Torch tile represents availability of the control, not whether the flash is currently
+     * lit. It therefore remains active in the OFF state and is refreshed in-place as hardware
+     * state/strength changes. Existing collapsed-pill rendering is intentionally untouched.
+     */
+    private fun syncTorchTile(state: com.vikram.expressiveisland.core.TorchState) {
+        if (tileEnabled[DynamicTile.TORCH] == false || !behaviourState.value.cutoutEnabled) {
+            lastTorchEvent = null
+            waitingSatelliteEvents.removeAll { it.event.torchTile }
+            if (satelliteEvent.value?.torchTile == true) clearSatellite(promoteWaiting = true)
+            if (currentEvent.value?.torchTile == true && !previewPinned) {
+                currentEvent.value = null
+                currentSystemEventType = null
+                expanded = false
+                restoreActiveState()
+                syncWindowSize()
+            }
+            return
+        }
+
+        val eventType = if (state.isOn) SystemEventType.FLASHLIGHT_ENABLED else SystemEventType.FLASHLIGHT_DISABLED
+        val event = resolver.resolve(
+            CutoutSignal.System(eventType),
+            customIcons,
+            musicSettings,
+            phoneSettings,
+            timerSettings,
+            assistantSettings,
+            eventDynamicColor,
+            eventDynamicColorRole,
+            eventDynamicColorOpacity,
+            eventAnimatedIcons,
+            eventAnimatedIconLoops,
+            eventColors,
+            appearanceState.value.preferDynamicIconColor,
+            behaviourState.value.notificationIconMode,
+            behaviourState.value.notificationIconShape,
+            downloadSettings = downloadSettings,
+        ).copy(
+            id = lastTorchEvent?.id ?: SystemClock.uptimeMillis(),
+            label = context.getString(R.string.tile_torch),
+            detail = if (state.isOn) "Flashlight is on" else "Flashlight is off",
+            initiallyExpanded = false,
+            systemEventType = null,
+            torchTile = true,
+        )
+        lastTorchEvent = event
+
+        when {
+            currentEvent.value?.torchTile == true -> {
+                currentEvent.value = event.copy(id = currentEvent.value!!.id)
+            }
+            satelliteEvent.value?.torchTile == true -> {
+                satelliteEvent.value = event.copy(id = satelliteEvent.value!!.id)
+            }
+            waitingSatelliteEvents.any { it.event.torchTile } -> {
+                val index = waitingSatelliteEvents.indexOfFirst { it.event.torchTile }
+                waitingSatelliteEvents[index] = waitingSatelliteEvents[index].copy(event = event.copy(id = waitingSatelliteEvents[index].event.id))
+            }
+            currentEvent.value == null && !previewPinned -> {
+                dismissJob?.cancel()
+                currentDeadlineMs = null
+                currentSystemEventType = null
+                expanded = false
+                currentEvent.value = event
+                syncWindowSize()
+            }
+            satelliteEvent.value == null && currentEvent.value?.let { satelliteAllowed(it, event) } == true -> {
+                parkInSatellite(event, null)
+                syncWindowSize()
+            }
+            else -> enqueueWaitingSatellite(event, null)
         }
     }
 
@@ -1811,7 +1901,8 @@ class IslandOverlayController(private val context: Context) {
                 (a.timer != null && b.timer != null) ||
                 (a.download != null && b.download != null) ||
                 (a.call != null && b.call != null) ||
-                (a.assistant != null && b.assistant != null)
+                (a.assistant != null && b.assistant != null) ||
+                (a.torchTile && b.torchTile)
 
     private fun satelliteFitsWidth(): Boolean {
         if (currentOrientation == Configuration.ORIENTATION_LANDSCAPE) return false
@@ -1853,7 +1944,7 @@ class IslandOverlayController(private val context: Context) {
 
     private fun isPersistentTileEvent(event: IslandEvent): Boolean =
         event.media != null || event.call != null || event.timer != null || event.download != null ||
-                event.assistant?.interactivePanel == true
+                event.assistant?.interactivePanel == true || event.torchTile
 
     private fun isSameActivity(a: IslandEvent, b: IslandEvent): Boolean =
         a.id == b.id || isSameTile(a, b) ||
@@ -1877,6 +1968,7 @@ class IslandOverlayController(private val context: Context) {
             event.timer != null -> timerActive && tileEnabled[DynamicTile.TIMER] != false
             event.download != null -> downloadActive && tileEnabled[DynamicTile.DOWNLOAD] != false
             event.assistant?.interactivePanel == true -> assistantActive && tileEnabled[DynamicTile.ASSISTANT] != false
+            event.torchTile -> tileEnabled[DynamicTile.TORCH] != false
             else -> false
         }
     }
@@ -2259,6 +2351,10 @@ class IslandOverlayController(private val context: Context) {
             }
 
             // Skip system events the user disabled for the pill.
+            if (signal is CutoutSignal.System &&
+                signal.type in setOf(SystemEventType.FLASHLIGHT_ENABLED, SystemEventType.FLASHLIGHT_DISABLED) &&
+                tileEnabled[DynamicTile.TORCH] != false
+            ) return@collect
             if (signal is CutoutSignal.System && eventEnabled[signal.type] == false) return@collect
             // Skip now-playing media when the music tile is turned off.
             if (signal is CutoutSignal.Music && tileEnabled[DynamicTile.MUSIC] == false) return@collect
@@ -3169,14 +3265,15 @@ class IslandOverlayController(private val context: Context) {
      * hidden event wasn't a live pill itself, that tile is still live, and the tile is enabled.
      */
     private fun livePillToReturnTo(): IslandEvent? =
-        callPillToReturnTo() ?: musicPillToReturnTo() ?: timerPillToReturnTo() ?: downloadPillToReturnTo()
+        callPillToReturnTo() ?: musicPillToReturnTo() ?: timerPillToReturnTo() ?: downloadPillToReturnTo() ?:
+            lastTorchEvent?.takeIf { isPersistentTileActive(it) && !showingLiveTile() }?.copy(initiallyExpanded = false)
 
     /** True while the shown event is itself a live tile (so we never "return" on top of one). */
     private fun showingLiveTile(): Boolean =
         isLiveTileEvent(currentEvent.value) || isLiveTileEvent(satelliteEvent.value)
 
     private fun isLiveTileEvent(event: IslandEvent?): Boolean = event?.let {
-        it.media != null || it.call != null || it.timer != null || it.download != null || it.assistant?.interactivePanel == true
+        it.media != null || it.call != null || it.timer != null || it.download != null || it.assistant?.interactivePanel == true || it.torchTile
     } == true
 
     /**
