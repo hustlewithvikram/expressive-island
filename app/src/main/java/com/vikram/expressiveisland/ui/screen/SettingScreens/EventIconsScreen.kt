@@ -159,7 +159,6 @@ private val eventCategorySections = listOf(
         title = "Device controls",
         description = "Quick system controls that affect how you use your phone",
         families = listOf(
-            SystemEventFamily.FLASHLIGHT,
             SystemEventFamily.AUTO_ROTATE,
         ),
     ),
