@@ -59,8 +59,8 @@ internal fun TorchTileScreen(
         )
         SettingsToggleCard(
             shape = MaterialTheme.shapes.extraLarge,
-            title = "Always on",
-            description = "Keep the Torch tile on the island even while the flashlight is off",
+            title = "AOD mode",
+            description = "Keep the Torch tile permanently visible, even while the flashlight is off",
             checked = settings.alwaysOn,
             onCheckedChange = viewModel::setTorchAlwaysOn,
         )
@@ -78,7 +78,7 @@ internal fun TorchTileScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AdjustableSlider(
-                        label = "Timeout",
+                        label = "Hide after",
                         valueText = if (timeoutSeconds <= 0f) "Never" else "${timeoutSeconds.toInt()} s",
                         value = timeoutSeconds,
                         valueRange = 0f..TorchTileSettings.MAX_TIMEOUT_SECONDS.toFloat(),
@@ -87,7 +87,7 @@ internal fun TorchTileScreen(
                         onCommit = { viewModel.setTorchTimeoutSeconds(timeoutSeconds.toInt()) },
                     )
                     Text(
-                        text = "How long the Torch pill remains visible after the flashlight turns on. Set to Never to disable automatic hiding.",
+                        text = "How long the Torch pill stays visible when AOD mode is off. Set to Never to keep it visible until dismissed.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -123,6 +123,7 @@ internal fun TorchTileScreen(
             viewModel = viewModel,
             contentPadding = PaddingValues(0.dp),
             scrollable = false,
+            showDuration = false,
         )
     }
 }
