@@ -208,7 +208,7 @@ internal fun EventDetailScreen(
                                     )
                                 }
                             }
-                            IslandEventBus.emit(CutoutSignal.System(type))
+                            IslandEventBus.emit(CutoutSignal.System(type, isTest = true))
                         },
                     ) {
                         Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
