@@ -145,6 +145,8 @@
     <string name="tile_download_desc">Keep active download progress on the Island</string>
     <string name="tile_assistant">Assistant</string>
     <string name="tile_assistant_desc">Show supported assistant voice activity, prompts and responses on the Island</string>
+    <string name="tile_torch">Torch</string>
+    <string name="tile_torch_desc">Keep flashlight controls available on the Island</string>
     <string name="assistant_display_answer_title">Show assistant response text</string>
     <string name="assistant_display_answer_desc">Show visible response text from supported assistant apps in the island.</string>
     <string name="assistant_auto_read_title">Read assistant screen and app events</string>
