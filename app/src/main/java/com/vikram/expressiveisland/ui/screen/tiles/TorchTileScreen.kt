@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -36,9 +34,7 @@ import com.vikram.expressiveisland.core.TorchStateBus
 import com.vikram.expressiveisland.data.TorchTileSettings
 import com.vikram.expressiveisland.ui.AppViewModel
 import com.vikram.expressiveisland.ui.screen.AdjustableSlider
-import com.vikram.expressiveisland.ui.screen.AdjustableSlider
 import com.vikram.expressiveisland.ui.screen.EventDetailScreen
-import com.vikram.expressiveisland.ui.screen.SettingsToggleCard
 import com.vikram.expressiveisland.ui.screen.SettingsToggleCard
 
 /**
@@ -56,9 +52,10 @@ internal fun TorchTileScreen(
         mutableStateOf(settings.timeoutSeconds.toFloat())
     }
 
+    // EventDetailScreen owns the scroll container for the lower appearance editor. Keeping this
+    // parent non-scrollable avoids measuring a fillMaxSize/verticalScroll child with infinite height.
     Column(
         modifier = Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(contentPadding)
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
