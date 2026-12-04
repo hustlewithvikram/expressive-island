@@ -79,6 +79,7 @@ internal fun EventDetailScreen(
     viewModel: AppViewModel,
     contentPadding: PaddingValues,
     scrollable: Boolean = true,
+    showDuration: Boolean = true,
 ) {
     val context = LocalContext.current
     val customIcons by viewModel.customIcons.collectAsStateWithLifecycle()
@@ -290,44 +291,46 @@ internal fun EventDetailScreen(
             }
         }
 
-        // Duration: per-event override for how long the cutout stays before it fades out.
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(32.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        if (showDuration) {
+            // Duration: per-event override for how long the cutout stays before it fades out.
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(32.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
-                AdjustableSlider(
-                    label = stringResource(R.string.event_duration_label),
-                    valueText = "${durationSeconds.roundToInt()} s",
-                    value = durationSeconds,
-                    valueRange = BehaviourSettings.MIN_NORMAL_SECONDS.toFloat()..
-                        BehaviourSettings.MAX_NORMAL_SECONDS.toFloat(),
-                    step = 1f,
-                    onValueChange = { durationSeconds = it },
-                    onCommit = { viewModel.setEventDuration(type, durationSeconds.roundToInt()) },
-                )
-                // Only offered once the event has its own override to fall back from.
-                if (override != null) {
-                    TextButton(
-                        onClick = { viewModel.resetEventDuration(type) },
-                        modifier = Modifier.align(Alignment.End),
-                    ) {
-                        Text(stringResource(R.string.event_duration_reset))
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AdjustableSlider(
+                        label = stringResource(R.string.event_duration_label),
+                        valueText = "${durationSeconds.roundToInt()} s",
+                        value = durationSeconds,
+                        valueRange = BehaviourSettings.MIN_NORMAL_SECONDS.toFloat()..
+                            BehaviourSettings.MAX_NORMAL_SECONDS.toFloat(),
+                        step = 1f,
+                        onValueChange = { durationSeconds = it },
+                        onCommit = { viewModel.setEventDuration(type, durationSeconds.roundToInt()) },
+                    )
+                    // Only offered once the event has its own override to fall back from.
+                    if (override != null) {
+                        TextButton(
+                            onClick = { viewModel.resetEventDuration(type) },
+                            modifier = Modifier.align(Alignment.End),
+                        ) {
+                            Text(stringResource(R.string.event_duration_reset))
+                        }
                     }
                 }
             }
+    
+            Text(
+                text = stringResource(R.string.event_duration_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
         }
-
-        Text(
-            text = stringResource(R.string.event_duration_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
     }
 
     if (showIconSheet) {
