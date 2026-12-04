@@ -17,7 +17,7 @@ private val Context.torchTileDataStore: DataStore<Preferences> by preferencesDat
 data class TorchTileSettings(
     val alwaysOn: Boolean = true,
     /** Zero means never time out. */
-    val timeoutSeconds: Int = 0,
+    val timeoutSeconds: Int = 10,
 ) {
     companion object {
         const val MIN_TIMEOUT_SECONDS = 5
@@ -30,7 +30,7 @@ class TorchTilePreferences(private val context: Context) : JsonSerializable {
     val settings: Flow<TorchTileSettings> = context.torchTileDataStore.data.map { prefs ->
         TorchTileSettings(
             alwaysOn = prefs[ALWAYS_ON] ?: true,
-            timeoutSeconds = (prefs[TIMEOUT_SECONDS] ?: 0).let { seconds ->
+            timeoutSeconds = (prefs[TIMEOUT_SECONDS] ?: 10).let { seconds ->
                 if (seconds == 0) 0 else seconds.coerceIn(
                     TorchTileSettings.MIN_TIMEOUT_SECONDS,
                     TorchTileSettings.MAX_TIMEOUT_SECONDS,
@@ -61,7 +61,7 @@ class TorchTilePreferences(private val context: Context) : JsonSerializable {
         context.torchTileDataStore.edit { prefs ->
             if (value.has("alwaysOn")) prefs[ALWAYS_ON] = value.optBoolean("alwaysOn", true)
             if (value.has("timeoutSeconds")) {
-                val seconds = value.optInt("timeoutSeconds", 0)
+                val seconds = value.optInt("timeoutSeconds", 10)
                 prefs[TIMEOUT_SECONDS] = if (seconds <= 0) 0 else seconds.coerceIn(
                     TorchTileSettings.MIN_TIMEOUT_SECONDS,
                     TorchTileSettings.MAX_TIMEOUT_SECONDS,
