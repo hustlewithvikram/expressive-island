@@ -36,7 +36,9 @@ import com.vikram.expressiveisland.core.TorchStateBus
 import com.vikram.expressiveisland.data.TorchTileSettings
 import com.vikram.expressiveisland.ui.AppViewModel
 import com.vikram.expressiveisland.ui.screen.AdjustableSlider
+import com.vikram.expressiveisland.ui.screen.AdjustableSlider
 import com.vikram.expressiveisland.ui.screen.EventDetailScreen
+import com.vikram.expressiveisland.ui.screen.SettingsToggleCard
 import com.vikram.expressiveisland.ui.screen.SettingsToggleCard
 
 /**
