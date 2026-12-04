@@ -10,6 +10,8 @@ import android.provider.Settings
 import android.widget.ImageView
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -26,6 +28,7 @@ import com.vikram.expressiveisland.BuildConfig
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -55,6 +58,9 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
     var downloading by remember { mutableStateOf(GithubUpdateTransfer.state.value.running) }
     var progress by remember { mutableStateOf(GithubUpdateTransfer.state.value.progress) }
     var downloadSpeed by remember { mutableStateOf(GithubUpdateTransfer.state.value.speedBytesPerSecond) }
+    var downloadedBytes by remember { mutableLongStateOf(GithubUpdateTransfer.state.value.downloadedBytes) }
+    var totalBytes by remember { mutableLongStateOf(GithubUpdateTransfer.state.value.totalBytes) }
+    var transferPaused by remember { mutableStateOf(GithubUpdateTransfer.state.value.paused) }
     var downloadId by remember { mutableLongStateOf(-1L) }
     var latest by remember { mutableStateOf<UpdateInfo?>(null) }
     var downloadedUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -203,6 +209,9 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 downloading = transfer.running
                 progress = transfer.progress
                 downloadSpeed = transfer.speedBytesPerSecond
+                downloadedBytes = transfer.downloadedBytes
+                totalBytes = transfer.totalBytes
+                transferPaused = transfer.paused
                 if (transfer.completed) {
                     val completedFile = File(
                         context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
@@ -230,6 +239,8 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                     val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                     val bytes = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)).coerceAtLeast(0L)
                     val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).coerceAtLeast(0L)
+                    downloadedBytes = bytes
+                    totalBytes = total
                     val now = SystemClock.elapsedRealtime()
                     val elapsed = now - legacyLastTime
                     if (elapsed >= 500L) {
@@ -281,7 +292,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         else -> MaterialTheme.colorScheme.onSurface
     }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(contentPadding),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
@@ -406,9 +417,13 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                     }
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${formatBytes(downloadSpeed)}/s", style = MaterialTheme.typography.labelLarge)
-                        Spacer(Modifier.weight(1f))
-                        Text("APK file", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("${formatBytes(downloadedBytes)} / ${if (totalBytes > 0L) formatBytes(totalBytes) else "Calculating…"}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Text("${formatBytes(downloadSpeed)}/s · APK file", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        FilledTonalIconButton(onClick = { GithubUpdateTransfer.setPaused(!transferPaused) }, enabled = downloadId == -2L) {
+                            Icon(if (transferPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = if (transferPaused) "Resume download" else "Pause download")
+                        }
                     }
                 }
             }
@@ -487,6 +502,9 @@ private data class GithubTransferUiState(
     val running: Boolean = false,
     val progress: Float = 0f,
     val speedBytesPerSecond: Long = 0L,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val paused: Boolean = false,
     val completed: Boolean = false,
 )
 
@@ -495,6 +513,13 @@ private object GithubUpdateTransfer {
     private var job: Job? = null
     private val _state = MutableStateFlow(GithubTransferUiState())
     val state = _state.asStateFlow()
+
+    suspend fun awaitIfResumed() { _state.first { !it.paused } }
+
+    fun setPaused(paused: Boolean) {
+        if (!_state.value.running) return
+        _state.value = _state.value.copy(paused = paused, speedBytesPerSecond = 0L)
+    }
 
     fun start(
         url: String,
@@ -508,7 +533,7 @@ private object GithubUpdateTransfer {
             var previousBytes = 0L
             var previousTime = SystemClock.elapsedRealtime()
             try {
-                downloadGithubAssetParallel(url, target) { bytes, total ->
+                downloadGithubAssetParallel(url, target, awaitActive = { awaitIfResumed() }) { bytes, total ->
                     val now = SystemClock.elapsedRealtime()
                     val elapsed = now - previousTime
                     val current = _state.value
@@ -523,6 +548,8 @@ private object GithubUpdateTransfer {
                         running = true,
                         progress = maxOf(current.progress, reportedProgress),
                         speedBytesPerSecond = speed,
+                        downloadedBytes = bytes,
+                        totalBytes = total,
                     )
                 }
                 _state.value = GithubTransferUiState(progress = 1f, completed = true)
@@ -552,6 +579,7 @@ private object GithubUpdateTransfer {
 private suspend fun downloadGithubAssetParallel(
     url: String,
     target: File,
+    awaitActive: suspend () -> Unit,
     onProgress: suspend (downloaded: Long, total: Long) -> Unit,
 ) = withContext(Dispatchers.IO) {
     val partsDir = File(target.parentFile, "expressive-island-update.apk.parts")
@@ -604,6 +632,7 @@ private suspend fun downloadGithubAssetParallel(
                     val buffer = ByteArray(128 * 1024)
                     while (true) {
                         currentCoroutineContext().ensureActive()
+                        awaitActive()
                         val count = input.read(buffer)
                         if (count < 0) break
                         output.write(buffer, 0, count)
@@ -650,6 +679,7 @@ private suspend fun downloadGithubAssetParallel(
                                     val buffer = ByteArray(128 * 1024)
                                     while (true) {
                                         currentCoroutineContext().ensureActive()
+                                        awaitActive()
                                         val count = input.read(buffer)
                                         if (count < 0) break
                                         output.write(buffer, 0, count)
