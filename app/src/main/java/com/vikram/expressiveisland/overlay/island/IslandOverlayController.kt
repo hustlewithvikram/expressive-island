@@ -3267,11 +3267,25 @@ class IslandOverlayController(private val context: Context) {
      * interruption clears (which read as laggy). Re-checks playback after the delay in case it ended.
      */
     private fun dismissIsland(disposition: NotificationDisposition = NotificationDisposition.RELEASE) {
+        val event = currentEvent.value
+        // A persistent Torch tile behaves like an AOD surface: a dismiss gesture collapses it,
+        // but cannot remove it while its persistence mode is active.
+        if (event?.torchTile == true &&
+            ((torchTileSettings.alwaysOn && torchTileSettings.timeoutSeconds == 0) ||
+                (!torchTileSettings.alwaysOn && TorchStateBus.state.value.isOn))
+        ) {
+            dismissJob?.cancel()
+            restoreSlotsOnCollapse = false
+            forcedExpanded.value = false
+            expanded = false
+            currentEvent.value = event.copy(initiallyExpanded = false)
+            syncWindowSize()
+            return
+        }
         dismissJob?.cancel()
         restoreSlotsOnCollapse = false
         forcedExpanded.value = null
         expanded = false
-        val event = currentEvent.value
         val notificationKey = event?.notificationKey
         if (notificationKey != null) {
             when (disposition) {
