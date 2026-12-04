@@ -99,6 +99,9 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         downloadId = -2L // Reserved marker for the app-managed parallel GitHub transfer.
         progress = 0f
         downloadSpeed = 0L
+        downloadedBytes = 0L
+        totalBytes = 0L
+        transferPaused = false
         error = null
         val prefs = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
         val previousDownloadId = prefs.getLong("download_id", -1L)
