@@ -367,7 +367,7 @@ private fun TorchExpandedControls(
     Column(
         modifier = Modifier.fillMaxSize()
             .padding(horizontal = 18.dp)
-            .padding(top = 38.dp, bottom = 10.dp),
+            .padding(top = 38.dp, bottom = 2.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Row(
@@ -392,7 +392,7 @@ private fun TorchExpandedControls(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    if (isOn) "On · Rear flash active" else "Off · Ready",
+                    if (isOn) "On" else "Off",
                     color = colors.onSurfaceVariant,
                     fontSize = 11.sp,
                 )
@@ -400,7 +400,7 @@ private fun TorchExpandedControls(
             Switch(checked = isOn, onCheckedChange = onToggle)
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(10.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -434,15 +434,7 @@ private fun TorchExpandedControls(
             },
         )
 
-        if (max <= 1 || !isOn) {
-            Text(
-                if (max <= 1) "This device supports one torch brightness level."
-                else "Turn on the torch to adjust brightness.",
-                color = colors.onSurfaceVariant,
-                fontSize = 10.sp,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
+
     }
 }
 
