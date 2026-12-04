@@ -89,6 +89,8 @@ import com.vikram.expressiveisland.data.PhoneTilePreferences
 import com.vikram.expressiveisland.data.PhoneTileSettings
 import com.vikram.expressiveisland.data.TimerTilePreferences
 import com.vikram.expressiveisland.data.TimerTileSettings
+import com.vikram.expressiveisland.data.TorchTilePreferences
+import com.vikram.expressiveisland.data.TorchTileSettings
 import com.vikram.expressiveisland.data.asCallCutout
 import com.vikram.expressiveisland.data.PermissionDotColors
 import com.vikram.expressiveisland.data.PermissionDotPosition
@@ -186,6 +188,7 @@ class IslandOverlayController(private val context: Context) {
     private val appearancePreferences = AppearancePreferences(context)
     private val eventPreferences = EventPreferences(context)
     private val dynamicTilePreferences = DynamicTilePreferences(context)
+    private val torchTilePreferences = TorchTilePreferences(context)
     private val downloadTilePreferences = DownloadTilePreferences(context)
     private val musicTilePreferences = MusicTilePreferences(context)
     private val phoneTilePreferences = PhoneTilePreferences(context)
@@ -325,6 +328,8 @@ class IslandOverlayController(private val context: Context) {
     private var assistantActive = false
     private var lastAssistantEvent: IslandEvent? = null
     private var lastTorchEvent: IslandEvent? = null
+    private var torchTileSettings = TorchTileSettings()
+    private var torchTimeoutJob: Job? = null
 
     // Settings preview presentation is centralised in PreviewRenderer. Notification-related
     // settings use a real notification-shaped event so icon mode, stroke, app header, timestamp,
@@ -530,6 +535,7 @@ class IslandOverlayController(private val context: Context) {
         observeEventDynamicColorOpacity()
         observeTilePreferences()
         observeTorchState()
+        observeTorchTileSettings()
         observeAppPreferences()
         observePermissionDotSettings()
         observeMusicSettings()
@@ -2353,7 +2359,7 @@ class IslandOverlayController(private val context: Context) {
             }
 
             // Skip system events the user disabled for the pill.
-            if (signal is CutoutSignal.System &&
+            if (signal is CutoutSignal.System && !signal.isTest &&
                 signal.type in setOf(SystemEventType.FLASHLIGHT_ENABLED, SystemEventType.FLASHLIGHT_DISABLED) &&
                 tileEnabled[DynamicTile.TORCH] != false
             ) return@collect
