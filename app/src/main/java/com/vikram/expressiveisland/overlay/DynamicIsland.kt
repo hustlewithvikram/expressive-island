@@ -581,7 +581,14 @@ internal fun DynamicIsland(
 
     // System events always use the exact expanded height configured in Size & Position.
     // Their content must adapt inside that fixed shell instead of growing it per event type.
-    val heightBonus = if (displayedSystemEventType != null) {
+    val heightBonus = if (
+        displayedSystemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
+        displayedSystemEventType == SystemEventType.FLASHLIGHT_DISABLED
+    ) {
+        // The torch needs room for its switch and intensity slider even when the user's
+        // configured expanded height is close to the collapsed notch height.
+        136
+    } else if (displayedSystemEventType != null) {
         0
     } else {
         when {
