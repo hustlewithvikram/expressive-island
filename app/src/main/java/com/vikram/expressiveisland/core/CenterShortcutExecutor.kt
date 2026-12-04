@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.Intent
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
@@ -204,10 +205,65 @@ object CenterShortcutExecutor {
         val cameraManager = context.getSystemService<CameraManager>() ?: return
         scope.launch {
             val (_, isOn) = readTorchState(context, cameraManager) ?: return@launch
-            TorchStateBus.update(isOn)
+            val max = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) maxTorchStrength(cameraManager, cameraId) else 1
+            val strength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                runCatching { cameraManager.getTorchStrengthLevel(cameraId) }.getOrDefault(1)
+            } else 1
+            TorchStateBus.updateDetails(cameraId, isOn, strength, max)
         }
     }
 
+    fun setTorchEnabled(context: Context, enabled: Boolean): Boolean {
+        val cameraManager = context.getSystemService<CameraManager>() ?: return false
+        scope.launch {
+            val state = TorchStateBus.state.value
+            val cameraId = state.cameraId ?: findTorchCameraId(cameraManager) ?: return@launch
+            val succeeded = runCatching {
+                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val max = maxTorchStrength(cameraManager, cameraId)
+                    if (max > 1) cameraManager.turnOnTorchWithStrengthLevel(cameraId, state.strengthLevel.coerceIn(1, max))
+                    else cameraManager.setTorchMode(cameraId, true)
+                } else cameraManager.setTorchMode(cameraId, enabled)
+            }.isSuccess
+            if (succeeded) {
+                val max = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) maxTorchStrength(cameraManager, cameraId) else 1
+                val strength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && enabled) {
+                    runCatching { cameraManager.getTorchStrengthLevel(cameraId) }.getOrDefault(1)
+                } else state.strengthLevel
+                TorchStateBus.updateDetails(cameraId, enabled, strength, max)
+            }
+        }
+        return true
+    }
+
+    fun setTorchStrength(context: Context, strengthLevel: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val cameraManager = context.getSystemService<CameraManager>() ?: return false
+        scope.launch {
+            val cameraId = TorchStateBus.state.value.cameraId ?: findTorchCameraId(cameraManager) ?: return@launch
+            val max = maxTorchStrength(cameraManager, cameraId)
+            if (max <= 1 || !TorchStateBus.state.value.isOn) return@launch
+            val level = strengthLevel.coerceIn(1, max)
+            if (runCatching { cameraManager.turnOnTorchWithStrengthLevel(cameraId, level) }.isSuccess) {
+                TorchStateBus.updateDetails(cameraId, true, level, max)
+            }
+        }
+        return true
+    }
+
+    private fun findTorchCameraId(cameraManager: CameraManager): String? = runCatching {
+        val flashCameras = cameraManager.cameraIdList.filter { id ->
+            cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+        flashCameras.firstOrNull { id ->
+            cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+        } ?: flashCameras.firstOrNull()
+    }.getOrNull()
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun maxTorchStrength(cameraManager: CameraManager, cameraId: String): Int = runCatching {
+        cameraManager.getCameraCharacteristics(cameraId).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+    }.getOrDefault(1).coerceAtLeast(1)
     /**
      * Toggle the camera flash. Rather than keep a resident [CameraManager.TorchCallback] alive
      * between taps, we register one only long enough to read the authoritative current state — the
