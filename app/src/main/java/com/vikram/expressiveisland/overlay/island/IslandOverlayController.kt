@@ -2084,6 +2084,17 @@ class IslandOverlayController(private val context: Context) {
         } else {
             callState?.ongoing == false && callState?.outgoing != true
         }
+        // The torch has a dedicated expanded control surface with a switch and slider.
+        // Reserve the same extra height in the actual overlay window and touch region as the
+        // Compose island uses; otherwise the slider is clipped by the smaller host window.
+        if (
+            expanded && (
+                event?.systemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
+                event?.systemEventType == SystemEventType.FLASHLIGHT_DISABLED
+            )
+        ) {
+            return 136
+        }
         // Incoming calls use their own two-button layout and fixed incoming-height formula.
         // Only outgoing/connected calls use the measured controls layout height.
         if (
