@@ -60,7 +60,7 @@ internal fun TorchTileScreen(
         SettingsToggleCard(
             shape = MaterialTheme.shapes.extraLarge,
             title = "AOD mode",
-            description = "Keep the Torch tile permanently visible, even while the flashlight is off",
+            description = "Keep the Torch pill visible while the flashlight is on",
             checked = settings.alwaysOn,
             onCheckedChange = viewModel::setTorchAlwaysOn,
         )
