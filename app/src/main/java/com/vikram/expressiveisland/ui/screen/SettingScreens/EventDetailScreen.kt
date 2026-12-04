@@ -78,6 +78,7 @@ internal fun EventDetailScreen(
     type: SystemEventType,
     viewModel: AppViewModel,
     contentPadding: PaddingValues,
+    scrollable: Boolean = true,
 ) {
     val context = LocalContext.current
     val customIcons by viewModel.customIcons.collectAsStateWithLifecycle()
@@ -128,10 +129,11 @@ internal fun EventDetailScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+        modifier = (if (scrollable) {
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        } else {
+            Modifier.fillMaxWidth()
+        }).padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Hero: the current icon at a glance, plus the two primary actions (change icon / trigger test).
