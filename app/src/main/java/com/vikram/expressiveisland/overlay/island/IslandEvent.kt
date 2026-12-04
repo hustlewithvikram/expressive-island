@@ -156,6 +156,8 @@ data class IslandEvent(
     val appColor: Color? = null,
     /** Original system-event type retained while this event moves between overlay slots. */
     val systemEventType: SystemEventType? = null,
+    /** True when this event is the always-available persistent Torch tile. */
+    val torchTile: Boolean = false,
 )
 
 /** Display options for the persistent download tile. */
