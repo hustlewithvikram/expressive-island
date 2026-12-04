@@ -204,7 +204,7 @@ object CenterShortcutExecutor {
     fun syncTorchState(context: Context) {
         val cameraManager = context.getSystemService<CameraManager>() ?: return
         scope.launch {
-            val (_, isOn) = readTorchState(context, cameraManager) ?: return@launch
+            val (cameraId, isOn) = readTorchState(context, cameraManager) ?: return@launch
             val max = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) maxTorchStrength(cameraManager, cameraId) else 1
             val strength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 runCatching { cameraManager.getTorchStrengthLevel(cameraId) }.getOrDefault(1)
