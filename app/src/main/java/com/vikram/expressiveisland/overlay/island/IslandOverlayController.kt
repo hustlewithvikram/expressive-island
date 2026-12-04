@@ -3265,9 +3265,15 @@ class IslandOverlayController(private val context: Context) {
      * clear the island. A live call takes precedence over music. Each returns its pill only when the
      * hidden event wasn't a live pill itself, that tile is still live, and the tile is enabled.
      */
-    private fun livePillToReturnTo(): IslandEvent? =
-        callPillToReturnTo() ?: musicPillToReturnTo() ?: timerPillToReturnTo() ?: downloadPillToReturnTo() ?:
-            lastTorchEvent?.takeIf { isPersistentTileActive(it) && !showingLiveTile() }?.copy(initiallyExpanded = false)
+    private fun livePillToReturnTo(): IslandEvent? {
+        callPillToReturnTo()?.let { return it }
+        musicPillToReturnTo()?.let { return it }
+        timerPillToReturnTo()?.let { return it }
+        downloadPillToReturnTo()?.let { return it }
+        val torch = lastTorchEvent?.takeIf { isPersistentTileActive(it) && !showingLiveTile() }
+        if (torch != null) waitingSatelliteEvents.removeAll { it.event.torchTile }
+        return torch?.copy(initiallyExpanded = false)
+    }
 
     /** True while the shown event is itself a live tile (so we never "return" on top of one). */
     private fun showingLiveTile(): Boolean =
