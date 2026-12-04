@@ -70,6 +70,8 @@ import com.vikram.expressiveisland.data.RecentColorPreferences
 import com.vikram.expressiveisland.data.StatusBarPreferences
 import com.vikram.expressiveisland.data.TimerTilePreferences
 import com.vikram.expressiveisland.data.TimerTileSettings
+import com.vikram.expressiveisland.data.TorchTilePreferences
+import com.vikram.expressiveisland.data.TorchTileSettings
 import com.vikram.expressiveisland.data.SwipeDismissDirection
 import com.vikram.expressiveisland.data.SwipeDismissTarget
 import com.vikram.expressiveisland.data.ThemePreferences
@@ -103,6 +105,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val phoneTilePreferences = PhoneTilePreferences(application)
     private val timerTilePreferences = TimerTilePreferences(application)
     private val downloadTilePreferences = DownloadTilePreferences(application)
+    private val torchTilePreferences = TorchTilePreferences(application)
     private val assistantTilePreferences = AssistantTilePreferences(application)
     private val appPreferences = AppPreferences(application)
     private val recentColorPreferences = RecentColorPreferences(application)
@@ -176,6 +179,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyMap(),
+        )
+
+    val torchTile: StateFlow<TorchTileSettings> =
+        torchTilePreferences.settings.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = TorchTileSettings(),
         )
 
     val tileEnabled: StateFlow<Map<DynamicTile, Boolean>> =
@@ -285,6 +295,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         JsonSettings.PHONE_TILE to phoneTilePreferences,
         JsonSettings.TIMER_TILE to timerTilePreferences,
         JsonSettings.DOWNLOAD_TILE to downloadTilePreferences,
+        JsonSettings.TORCH_TILE to torchTilePreferences,
         JsonSettings.SATELLITE_RING to satelliteRingPreferences,
         JsonSettings.ASSISTANT_TILE to assistantTilePreferences,
         JsonSettings.ASSISTANT_INTEGRATION to assistantIntegrationPreferences,
@@ -427,6 +438,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setEventAnimatedIconLoop(type: SystemEventType, loop: Boolean) = viewModelScope.launch {
         eventPreferences.setAnimatedIconLoop(type, loop)
+    }
+
+    fun setTorchAlwaysOn(enabled: Boolean) = viewModelScope.launch {
+        torchTilePreferences.setAlwaysOn(enabled)
+    }
+
+    fun setTorchTimeoutSeconds(seconds: Int) = viewModelScope.launch {
+        torchTilePreferences.setTimeoutSeconds(seconds)
     }
 
     fun setTileEnabled(tile: DynamicTile, enabled: Boolean) = viewModelScope.launch {
