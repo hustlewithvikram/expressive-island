@@ -2404,7 +2404,7 @@ class IslandOverlayController(private val context: Context) {
                 signal.type in setOf(SystemEventType.FLASHLIGHT_ENABLED, SystemEventType.FLASHLIGHT_DISABLED) &&
                 tileEnabled[DynamicTile.TORCH] != false
             ) return@collect
-            if (signal is CutoutSignal.System && eventEnabled[signal.type] == false) return@collect
+            if (signal is CutoutSignal.System && !signal.isTest && eventEnabled[signal.type] == false) return@collect
             // Skip now-playing media when the music tile is turned off.
             if (signal is CutoutSignal.Music && tileEnabled[DynamicTile.MUSIC] == false) return@collect
             // Skip the current call when the phone tile is turned off.
