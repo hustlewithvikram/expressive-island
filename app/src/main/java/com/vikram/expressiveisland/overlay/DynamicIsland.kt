@@ -274,6 +274,8 @@ internal fun DynamicIsland(
     val expansionKey = when {
         shownEvent?.media != null -> "media"
         shownEvent?.id == -1L && shownEvent.call != null -> "call-preview:${shownEvent.detail}"
+        displayedSystemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
+            displayedSystemEventType == SystemEventType.FLASHLIGHT_DISABLED -> "system-event:flashlight"
         else -> shownEvent?.id
     }
 
