@@ -112,6 +112,8 @@ sealed interface CutoutSignal {
         val type: SystemEventType,
         /** Monotonic-in-process sequence assigned by IslandEventBus to distinguish fresh events from replay. */
         val eventId: Long = 0L,
+        /** Settings-page test events bypass the persistent-tile duplicate-event filter. */
+        val isTest: Boolean = false,
     ) : CutoutSignal
 
     /** Media started playing on the device (surfaced from any app's media session). */
