@@ -1201,7 +1201,8 @@ class IslandOverlayController(private val context: Context) {
     private fun armTorchTimeout(event: IslandEvent) {
         torchTimeoutJob?.cancel()
         val seconds = torchTileSettings.timeoutSeconds
-        if (!torchTileSettings.alwaysOn || seconds <= 0) return
+        // Always on is the pinned mode. With it disabled, an active Torch pill is transient.
+        if (torchTileSettings.alwaysOn || seconds <= 0) return
         if (currentEvent.value?.torchTile != true && satelliteEvent.value?.torchTile != true) return
         torchTimeoutJob = scope.launch {
             delay(seconds * 1_000L)
@@ -2402,8 +2403,9 @@ class IslandOverlayController(private val context: Context) {
 
             // Skip system events the user disabled for the pill.
             if (signal is CutoutSignal.System && !signal.isTest &&
-                signal.type in setOf(SystemEventType.FLASHLIGHT_ENABLED, SystemEventType.FLASHLIGHT_DISABLED) &&
-                tileEnabled[DynamicTile.TORCH] != false
+                tileEnabled[DynamicTile.TORCH] != false &&
+                (signal.type == SystemEventType.FLASHLIGHT_ENABLED ||
+                    (signal.type == SystemEventType.FLASHLIGHT_DISABLED && torchTileSettings.alwaysOn))
             ) return@collect
             if (signal is CutoutSignal.System && !signal.isTest && eventEnabled[signal.type] == false) return@collect
             // Skip now-playing media when the music tile is turned off.
