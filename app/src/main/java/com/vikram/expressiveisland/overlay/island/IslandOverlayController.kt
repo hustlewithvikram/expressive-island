@@ -2236,7 +2236,7 @@ class IslandOverlayController(private val context: Context) {
                 event?.systemEventType == SystemEventType.FLASHLIGHT_DISABLED
             )
         ) {
-            return 136
+            return 100
         }
         // Incoming calls use their own two-button layout and fixed incoming-height formula.
         // Only outgoing/connected calls use the measured controls layout height.
