@@ -80,11 +80,6 @@ fun SystemEventExpandedContent(
         return
     }
 
-    var sliderValue by remember(torchState.maxStrengthLevel) { mutableFloatStateOf(torchState.strengthLevel.toFloat()) }
-    var sliderDragging by remember { mutableStateOf(false) }
-    LaunchedEffect(torchState.strengthLevel) {
-        if (!sliderDragging) sliderValue = torchState.strengthLevel.toFloat()
-    }
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -188,52 +183,7 @@ fun SystemEventExpandedContent(
                         }
                     }
 
-                    if (isTorchEvent) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-                            color = colors.surfaceContainerLow,
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("Torch power", color = colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        Text(if (torchState.isOn) "Flashlight is on" else "Flashlight is off", color = colors.onSurfaceVariant, fontSize = 10.sp)
-                                    }
-                                    Switch(
-                                        checked = torchState.isOn,
-                                        onCheckedChange = { CenterShortcutExecutor.setTorchEnabled(context, it) },
-                                    )
-                                }
-                                if (torchState.maxStrengthLevel > 1) {
-                                    val max = torchState.maxStrengthLevel
-                                    val percent = (((sliderValue - 1f) / (max - 1f)) * 100f).toInt().coerceIn(0, 100)
-                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Intensity", color = colors.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                                        Spacer(Modifier.weight(1f))
-                                        Text("$percent%", color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    Slider(
-                                        value = sliderValue.coerceIn(1f, max.toFloat()),
-                                        onValueChange = { sliderDragging = true; sliderValue = it },
-                                        onValueChangeFinished = {
-                                            sliderDragging = false
-                                            CenterShortcutExecutor.setTorchStrength(context, sliderValue.toInt())
-                                        },
-                                        valueRange = 1f..max.toFloat(),
-                                        steps = (max - 2).coerceAtLeast(0),
-                                        enabled = torchState.isOn,
-                                    )
-                                    if (!torchState.isOn) {
-                                        Text("Turn on the torch to adjust its intensity.", color = colors.onSurfaceVariant, fontSize = 9.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
+
                     if (!compact) {
                         Text(
                             presentation.description,
