@@ -378,6 +378,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                     Text(
                         when {
                             checking -> "Checking for updates"
+                            downloading && transferPaused -> "Download paused"
                             downloading -> "Update downloading"
                             error?.startsWith("You are already running") == true -> "You're up to date"
                             error?.startsWith("The latest update is downloaded") == true -> "Ready to install"
@@ -393,6 +394,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                     Text(
                         when {
                             checking -> "Looking for the latest $channel release."
+                            downloading && transferPaused -> "The transfer is paused. Resume when you're ready."
                             downloading -> "Keep this app open or move to another screen while it downloads."
                             error != null -> error!!
                             latest != null -> "Version ${latest!!.version} is the newest $channel build."
@@ -550,6 +552,7 @@ private object GithubUpdateTransfer {
                         speedBytesPerSecond = speed,
                         downloadedBytes = bytes,
                         totalBytes = total,
+                        paused = current.paused,
                     )
                 }
                 _state.value = GithubTransferUiState(progress = 1f, completed = true)
