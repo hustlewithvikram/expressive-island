@@ -205,10 +205,17 @@ object CenterShortcutExecutor {
         val cameraManager = context.getSystemService<CameraManager>() ?: return
         scope.launch {
             val (cameraId, isOn) = readTorchState(context, cameraManager) ?: return@launch
+            val previous = TorchStateBus.state.value
             val max = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) maxTorchStrength(cameraManager, cameraId) else 1
-            val strength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                runCatching { cameraManager.getTorchStrengthLevel(cameraId) }.getOrDefault(1)
+            val defaultStrength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                runCatching {
+                    cameraManager.getCameraCharacteristics(cameraId)
+                        .get(CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL) ?: 1
+                }.getOrDefault(1)
             } else 1
+            val strength = if (isOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                runCatching { cameraManager.getTorchStrengthLevel(cameraId) }.getOrDefault(defaultStrength)
+            } else if (previous.cameraId == cameraId) previous.strengthLevel else defaultStrength
             TorchStateBus.updateDetails(cameraId, isOn, strength, max)
         }
     }
@@ -276,8 +283,20 @@ object CenterShortcutExecutor {
         scope.launch {
             val (cameraId, isOn) = readTorchState(context, cameraManager) ?: return@launch
             val next = !isOn
-            if (runCatching { cameraManager.setTorchMode(cameraId, next) }.isSuccess) {
-                TorchStateBus.update(next)
+            val previous = TorchStateBus.state.value
+            val max = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) maxTorchStrength(cameraManager, cameraId) else 1
+            val succeeded = runCatching {
+                if (next && max > 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    cameraManager.turnOnTorchWithStrengthLevel(cameraId, previous.strengthLevel.coerceIn(1, max))
+                } else {
+                    cameraManager.setTorchMode(cameraId, next)
+                }
+            }.isSuccess
+            if (succeeded) {
+                val strength = if (next && max > 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching { cameraManager.getTorchStrengthLevel(cameraId) }.getOrDefault(previous.strengthLevel)
+                } else previous.strengthLevel
+                TorchStateBus.updateDetails(cameraId, next, strength, max)
             }
         }
         return true
