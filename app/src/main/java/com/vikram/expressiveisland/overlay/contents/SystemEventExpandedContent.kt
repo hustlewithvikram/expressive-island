@@ -404,28 +404,15 @@ private fun TorchExpandedControls(
     LaunchedEffect(strengthLevel) {
         if (!dragging) sliderValue = strengthLevel.toFloat().coerceIn(1f, max.toFloat())
     }
-
+    val percent = if (max > 1) (((sliderValue - 1f) / (max - 1f)) * 100f).toInt().coerceIn(0, 100) else 100
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 14.dp)
-            .padding(top = SystemEventNotchSafeSpace, bottom = 8.dp)
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
+            .padding(top = 38.dp, bottom = 10.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-            color = colors.surfaceContainerLow,
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+        Surface(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), color = colors.surfaceContainerLow) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Torch", color = colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Text(if (isOn) "Flashlight is on" else "Flashlight is off", color = colors.onSurfaceVariant, fontSize = 11.sp)
@@ -433,43 +420,23 @@ private fun TorchExpandedControls(
                     Switch(checked = isOn, onCheckedChange = onToggle)
                 }
                 HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.7.dp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Intensity", color = colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
-                    Text(
-                        if (max > 1) "${(((sliderValue - 1f) / (max - 1f)) * 100f).toInt().coerceIn(0, 100)}%" else "Not supported",
-                        color = colors.primary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Text(if (max > 1) "$percent%" else "Fixed hardware level", color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Slider(
                     value = sliderValue,
                     onValueChange = { dragging = true; sliderValue = it },
-                    onValueChangeFinished = {
-                        dragging = false
-                        if (max > 1) onStrengthChange(sliderValue.toInt().coerceIn(1, max))
-                    },
+                    onValueChangeFinished = { dragging = false; if (max > 1) onStrengthChange(sliderValue.toInt().coerceIn(1, max)) },
                     valueRange = 1f..max.toFloat(),
                     steps = (max - 2).coerceAtLeast(0),
                     enabled = isOn && max > 1,
                 )
-                if (max <= 1) {
-                    Text(
-                        "This device does not expose adjustable torch intensity.",
-                        color = colors.onSurfaceVariant,
-                        fontSize = 10.sp,
-                    )
-                } else if (!isOn) {
-                    Text(
-                        "Turn on the torch to adjust its intensity.",
-                        color = colors.onSurfaceVariant,
-                        fontSize = 10.sp,
-                    )
-                }
+                Text(
+                    when { max <= 1 -> "This device exposes only one torch intensity level."; !isOn -> "Turn on the torch to change its brightness."; else -> "Adjust the camera flash brightness." },
+                    color = colors.onSurfaceVariant, fontSize = 10.sp,
+                )
             }
         }
     }
