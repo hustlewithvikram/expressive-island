@@ -1977,6 +1977,7 @@ class IslandOverlayController(private val context: Context) {
         satelliteEvent.value = shown
         satelliteDeadlineMs = if (sameVisible) previousDeadline else deadlineMs
         armSatelliteDeadline(shown, satelliteDeadlineMs)
+        if (shown.torchTile) armTorchTimeout(shown)
     }
 
     private fun armSatelliteDeadline(event: IslandEvent, deadlineMs: Long?) {
