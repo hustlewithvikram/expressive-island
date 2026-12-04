@@ -103,15 +103,23 @@ class SystemEventMonitor(private val context: Context) {
                 if (enabled) activeTorchCameras.add(cameraId) else activeTorchCameras.remove(cameraId)
                 val active = activeTorchCameras.isNotEmpty()
                 val selectedId = activeTorchCameras.firstOrNull() ?: cameraId
+                val characteristics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching { cameraManager?.getCameraCharacteristics(selectedId) }.getOrNull()
+                } else null
                 val max = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    runCatching {
-                        cameraManager?.getCameraCharacteristics(selectedId)
-                            ?.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
-                    }.getOrDefault(1)
+                    characteristics?.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
                 } else 1
-                val strength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    runCatching { cameraManager?.getTorchStrengthLevel(selectedId) ?: 1 }.getOrDefault(1)
+                val previousTorchState = TorchStateBus.state.value
+                val defaultStrength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    characteristics?.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL) ?: 1
                 } else 1
+                // Android resets hardware strength to its default when switched off. Keep the
+                // user's last chosen level in memory so the island can restore it next time.
+                val strength = if (active && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching { cameraManager?.getTorchStrengthLevel(selectedId) ?: defaultStrength }.getOrDefault(defaultStrength)
+                } else if (previousTorchState.cameraId == selectedId) {
+                    previousTorchState.strengthLevel
+                } else defaultStrength
                 TorchStateBus.updateDetails(selectedId, active, strength, max)
                 updateFlashlightState(active)
             }
