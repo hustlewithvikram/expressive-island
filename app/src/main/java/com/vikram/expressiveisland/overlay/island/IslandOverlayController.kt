@@ -1601,7 +1601,7 @@ class IslandOverlayController(private val context: Context) {
     /** Any live tile (music, a call, a running timer, or assistant) is currently pinned up. */
     private fun isPinnedLiveTile(): Boolean =
         isPinnedMusic() || isPinnedCall() || isPinnedTimer() || isPinnedDownload() || isPinnedAssistant() ||
-            (currentEvent.value?.torchTile == true && torchTileSettings.alwaysOn && torchTileSettings.timeoutSeconds == 0)
+            (currentEvent.value?.torchTile == true && torchTileSettings.alwaysOn)
 
     private fun observeLayout() = scope.launch {
         layoutPreferences.layout.collect { layout ->
@@ -3272,10 +3272,7 @@ class IslandOverlayController(private val context: Context) {
         val event = currentEvent.value
         // A persistent Torch tile behaves like an AOD surface: a dismiss gesture collapses it,
         // but cannot remove it while its persistence mode is active.
-        if (event?.torchTile == true &&
-            ((torchTileSettings.alwaysOn && torchTileSettings.timeoutSeconds == 0) ||
-                (!torchTileSettings.alwaysOn && TorchStateBus.state.value.isOn))
-        ) {
+        if (event?.torchTile == true && torchTileSettings.alwaysOn) {
             dismissJob?.cancel()
             restoreSlotsOnCollapse = false
             forcedExpanded.value = false
@@ -3437,7 +3434,13 @@ class IslandOverlayController(private val context: Context) {
         // or replace the event that won that race.
         val scheduledEventId = currentEvent.value?.id ?: return
         // A system event with its own duration override wins; everything else uses the global normal.
+        val isTorchSystemEvent = currentSystemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
+            currentSystemEventType == SystemEventType.FLASHLIGHT_DISABLED
+        if (isTorchSystemEvent && !torchTileSettings.alwaysOn && torchTileSettings.timeoutSeconds <= 0) {
+            return
+        }
         val seconds = when {
+            isTorchSystemEvent && !torchTileSettings.alwaysOn -> torchTileSettings.timeoutSeconds
             currentEvent.value?.assistant?.interactivePanel == true &&
                 assistantSettings.activationMode == com.vikram.expressiveisland.data.AssistantActivationMode.MANUAL ->
                 assistantSettings.manualPillToHiddenTimeoutSeconds
