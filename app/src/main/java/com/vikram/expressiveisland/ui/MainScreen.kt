@@ -341,7 +341,7 @@ fun MainScreen(viewModel: AppViewModel = viewModel()) {
                         ProfileRoute.Access -> "Access"
                         ProfileRoute.TestingTriggers -> "Testing Triggers"
                         ProfileRoute.About -> "About"
-                        ProfileRoute.AppUpdates -> "App Updates"
+                        ProfileRoute.AppUpdates -> "Updates"
                         ProfileRoute.Changelog -> stringResource(R.string.profile_version)
                         ProfileRoute.PermissionDetails -> stringResource(R.string.profile_permissions_title)
                         ProfileRoute.List -> stringResource(R.string.nav_profile)
