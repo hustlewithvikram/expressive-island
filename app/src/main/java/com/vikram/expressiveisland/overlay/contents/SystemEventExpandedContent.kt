@@ -17,10 +17,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +38,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vikram.expressiveisland.core.SystemEventType
+import com.vikram.expressiveisland.core.TorchStateBus
+import com.vikram.expressiveisland.core.CenterShortcutExecutor
 
 private val SystemEventNotchSafeSpace = 36.dp
 
@@ -44,7 +57,14 @@ fun SystemEventExpandedContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val title = stringResource(type.labelRes)
-    val presentation = systemEventPresentation(type, deviceName)
+    val presentation = systemEventPresentation(type, deviceName)    val isTorchEvent = type == SystemEventType.FLASHLIGHT_ENABLED || type == SystemEventType.FLASHLIGHT_DISABLED
+    val torchState by TorchStateBus.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var sliderValue by remember(torchState.maxStrengthLevel) { mutableFloatStateOf(torchState.strengthLevel.toFloat()) }
+    var sliderDragging by remember { mutableStateOf(false) }
+    LaunchedEffect(torchState.strengthLevel) {
+        if (!sliderDragging) sliderValue = torchState.strengthLevel.toFloat()
+    }
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -148,6 +168,52 @@ fun SystemEventExpandedContent(
                         }
                     }
 
+                    if (isTorchEvent) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                            color = colors.surfaceContainerLow,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Torch power", color = colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(if (torchState.isOn) "Flashlight is on" else "Flashlight is off", color = colors.onSurfaceVariant, fontSize = 10.sp)
+                                    }
+                                    Switch(
+                                        checked = torchState.isOn,
+                                        onCheckedChange = { CenterShortcutExecutor.setTorchEnabled(context, it) },
+                                    )
+                                }
+                                if (torchState.maxStrengthLevel > 1) {
+                                    val max = torchState.maxStrengthLevel
+                                    val percent = (((sliderValue - 1f) / (max - 1f)) * 100f).toInt().coerceIn(0, 100)
+                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Intensity", color = colors.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                        Spacer(Modifier.weight(1f))
+                                        Text("$percent%", color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Slider(
+                                        value = sliderValue.coerceIn(1f, max.toFloat()),
+                                        onValueChange = { sliderDragging = true; sliderValue = it },
+                                        onValueChangeFinished = {
+                                            sliderDragging = false
+                                            CenterShortcutExecutor.setTorchStrength(context, sliderValue.toInt())
+                                        },
+                                        valueRange = 1f..max.toFloat(),
+                                        steps = (max - 2).coerceAtLeast(0),
+                                        enabled = torchState.isOn,
+                                    )
+                                    if (!torchState.isOn) {
+                                        Text("Turn on the torch to adjust its intensity.", color = colors.onSurfaceVariant, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (!compact) {
                         Text(
                             presentation.description,
