@@ -3439,8 +3439,6 @@ class IslandOverlayController(private val context: Context) {
         // or replace the event that won that race.
         val scheduledEventId = currentEvent.value?.id ?: return
         // A system event with its own duration override wins; everything else uses the global normal.
-        val isTorchSystemEvent = currentSystemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
-            currentSystemEventType == SystemEventType.FLASHLIGHT_DISABLED
         if (currentSystemEventType == SystemEventType.FLASHLIGHT_DISABLED) {
             // The OFF transition is never a live tile; always dismiss it after three seconds.
         } else if (currentSystemEventType == SystemEventType.FLASHLIGHT_ENABLED &&
