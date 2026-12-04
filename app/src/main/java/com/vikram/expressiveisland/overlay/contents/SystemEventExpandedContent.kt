@@ -368,7 +368,9 @@ private fun TorchExpandedControls(
         modifier = Modifier.fillMaxSize()
             .padding(horizontal = 18.dp)
             .padding(top = 38.dp, bottom = 2.dp),
-        verticalArrangement = Arrangement.Center,
+        // Keep the notch-safe top inset fixed; don't vertically center the controls and
+        // accidentally create another oversized gap above them.
+        verticalArrangement = Arrangement.Top,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
