@@ -426,11 +426,11 @@ private fun TorchExpandedControls(
                     Text(if (max > 1) "$percent%" else "Fixed hardware level", color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Slider(
-                    value = sliderValue,
+                    value = if (max > 1) sliderValue else 0f,
                     onValueChange = { dragging = true; sliderValue = it },
                     onValueChangeFinished = { dragging = false; if (max > 1) onStrengthChange(sliderValue.toInt().coerceIn(1, max)) },
-                    valueRange = 1f..max.toFloat(),
-                    steps = (max - 2).coerceAtLeast(0),
+                    valueRange = if (max > 1) 1f..max.toFloat() else 0f..1f,
+                    steps = if (max > 1) (max - 2).coerceAtLeast(0) else 0,
                     enabled = isOn && max > 1,
                 )
                 Text(
