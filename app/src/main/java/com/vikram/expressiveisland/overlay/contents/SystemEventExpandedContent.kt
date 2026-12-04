@@ -57,7 +57,8 @@ fun SystemEventExpandedContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val title = stringResource(type.labelRes)
-    val presentation = systemEventPresentation(type, deviceName)    val isTorchEvent = type == SystemEventType.FLASHLIGHT_ENABLED || type == SystemEventType.FLASHLIGHT_DISABLED
+    val presentation = systemEventPresentation(type, deviceName)
+    val isTorchEvent = type == SystemEventType.FLASHLIGHT_ENABLED || type == SystemEventType.FLASHLIGHT_DISABLED
     val torchState by TorchStateBus.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var sliderValue by remember(torchState.maxStrengthLevel) { mutableFloatStateOf(torchState.strengthLevel.toFloat()) }
