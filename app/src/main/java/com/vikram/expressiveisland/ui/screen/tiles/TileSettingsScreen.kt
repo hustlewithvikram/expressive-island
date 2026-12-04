@@ -22,5 +22,6 @@ internal fun TileSettingsScreen(
         DynamicTile.TIMER -> TimerTileScreen(viewModel, contentPadding)
         DynamicTile.DOWNLOAD -> DownloadTileScreen(viewModel, contentPadding)
         DynamicTile.ASSISTANT -> AssistantScreen(viewModel, contentPadding)
+        DynamicTile.TORCH -> TorchTileScreen(viewModel, contentPadding)
     }
 }
