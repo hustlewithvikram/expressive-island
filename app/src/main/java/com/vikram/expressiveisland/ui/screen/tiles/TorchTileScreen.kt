@@ -8,15 +8,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FlashOn
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,20 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vikram.expressiveisland.core.CutoutSignal
-import com.vikram.expressiveisland.core.IslandEventBus
 import com.vikram.expressiveisland.core.SystemEventType
-import com.vikram.expressiveisland.core.TorchStateBus
 import com.vikram.expressiveisland.data.TorchTileSettings
 import com.vikram.expressiveisland.ui.AppViewModel
 import com.vikram.expressiveisland.ui.screen.AdjustableSlider
 import com.vikram.expressiveisland.ui.screen.EventDetailScreen
 import com.vikram.expressiveisland.ui.screen.SettingsToggleCard
 
-/**
- * Torch tile settings own both its persistence behaviour and the legacy ON/OFF event appearance.
- * The existing per-event preferences are still used by EventDetailScreen.
- */
 @Composable
 internal fun TorchTileScreen(
     viewModel: AppViewModel,
@@ -52,12 +43,12 @@ internal fun TorchTileScreen(
         mutableStateOf(settings.timeoutSeconds.toFloat())
     }
 
-    // EventDetailScreen owns the scroll container for the lower appearance editor. Keeping this
-    // parent non-scrollable avoids measuring a fillMaxSize/verticalScroll child with infinite height.
+    // One scroll container owns the entire page, including the event appearance editor.
     Column(
         modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(contentPadding)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
@@ -73,7 +64,9 @@ internal fun TorchTileScreen(
             onCheckedChange = viewModel::setTorchAlwaysOn,
         )
 
-        if (settings.alwaysOn) {
+        // A transient torch pill should time out when Always on is disabled. In persistent mode
+        // the timeout is intentionally hidden; turn Always on off to enable automatic dismissal.
+        if (!settings.alwaysOn) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.extraLarge,
@@ -93,27 +86,12 @@ internal fun TorchTileScreen(
                         onCommit = { viewModel.setTorchTimeoutSeconds(timeoutSeconds.toInt()) },
                     )
                     Text(
-                        text = "Choose how long the persistent tile stays visible. Set to Never to keep it pinned until you turn Always on off.",
+                        text = "How long the Torch pill remains visible after the flashlight turns on. Set to Never to disable automatic hiding.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-        }
-
-        FilledTonalButton(
-            onClick = {
-                val type = if (TorchStateBus.state.value.isOn) {
-                    SystemEventType.FLASHLIGHT_ENABLED
-                } else {
-                    SystemEventType.FLASHLIGHT_DISABLED
-                }
-                IslandEventBus.emit(CutoutSignal.System(type, isTest = true))
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-            Text("Preview Torch tile", modifier = Modifier.padding(start = 8.dp))
         }
 
         Spacer(Modifier.height(4.dp))
@@ -127,7 +105,7 @@ internal fun TorchTileScreen(
                 onClick = { selectedEvent = SystemEventType.FLASHLIGHT_ENABLED },
                 label = { Text("Torch on") },
                 leadingIcon = if (selectedEvent == SystemEventType.FLASHLIGHT_ENABLED) {
-                    { Icon(Icons.Rounded.FlashOn, contentDescription = null) }
+                    { androidx.compose.material3.Icon(Icons.Rounded.FlashOn, contentDescription = null) }
                 } else null,
             )
             FilterChip(
@@ -135,7 +113,7 @@ internal fun TorchTileScreen(
                 onClick = { selectedEvent = SystemEventType.FLASHLIGHT_DISABLED },
                 label = { Text("Torch off") },
                 leadingIcon = if (selectedEvent == SystemEventType.FLASHLIGHT_DISABLED) {
-                    { Icon(Icons.Rounded.FlashOn, contentDescription = null) }
+                    { androidx.compose.material3.Icon(Icons.Rounded.FlashOn, contentDescription = null) }
                 } else null,
             )
         }
@@ -143,6 +121,7 @@ internal fun TorchTileScreen(
             type = selectedEvent,
             viewModel = viewModel,
             contentPadding = PaddingValues(0.dp),
+            scrollable = false,
         )
     }
 }
