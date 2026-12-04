@@ -46,6 +46,19 @@ fun ExpandedContent(
     val currentWifiState = wifiState
     val currentHeadphonesState = headphonesState
 
+    // Torch is a system control, not notification content. Give it priority over
+    // notification/media/timer renderers so its controls cannot be swallowed by them.
+    if (
+        systemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
+        systemEventType == SystemEventType.FLASHLIGHT_DISABLED
+    ) {
+        SystemEventExpandedContent(
+            type = systemEventType,
+            deviceName = currentHeadphonesState?.name,
+        )
+        return
+    }
+
     // The music tile has its own expanded layout (album art + playback controls).
     if (event.media != null) {
         MediaExpandedContent(
