@@ -1,0 +1,56 @@
+name: Feature request
+description: Suggest an improvement or a new capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share the problem you are trying to solve, not just the UI you imagine. Check existing issues first to avoid duplicates.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Describe the limitation or user need behind this request.
+      placeholder: I often need to...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Related area
+      options:
+        - Notifications
+        - Incoming / outgoing calls
+        - Music and media
+        - Timers and ongoing activities
+        - System events and status
+        - Appearance and animations
+        - Assistant
+        - Permissions and integrations
+        - Settings and backup
+        - Performance / battery
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Explain how you think this should work. Include an example flow if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workaround or alternative approach you have considered.
+    validations:
+      required: false
+  - type: textarea
+    id: experience
+    attributes:
+      label: Extra context or mockups
+      description: Add use cases, screenshots, sketches, or references that help explain the idea.
+    validations:
+      required: false
