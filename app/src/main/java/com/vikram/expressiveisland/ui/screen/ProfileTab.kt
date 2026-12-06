@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Notifications
@@ -802,7 +803,7 @@ private fun ProfileDestinationCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.size(46.dp),
             ) {
@@ -1323,12 +1324,20 @@ private fun PermissionGroupCard(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(26.dp),
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(42.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
 
             Spacer(
                 modifier = Modifier.width(14.dp),
@@ -1679,12 +1688,20 @@ private fun TestCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
 
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(25.dp),
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(42.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
 
             Spacer(
                 modifier = Modifier.width(14.dp),
@@ -2384,9 +2401,8 @@ private fun DeveloperAction(
     Surface(
         modifier = modifier
             .height(46.dp)
-            .clickable(
-                onClick = onClick,
-            ),
+            .clip(RoundedCornerShape(15.dp))
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         tonalElevation = 0.dp,
