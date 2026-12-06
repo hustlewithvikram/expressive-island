@@ -109,7 +109,9 @@ fun MainScreen(viewModel: AppViewModel = viewModel()) {
                 // Nested profile screens return to the page that opened them.
                 ProfileRoute.PermissionDetails -> ProfileRoute.Access
                 ProfileRoute.Changelog -> ProfileRoute.About
-                ProfileRoute.AppUpdates -> ProfileRoute.List
+                ProfileRoute.AppUpdates,
+                ProfileRoute.Backup,
+                ProfileRoute.Appearance -> ProfileRoute.List
                 // First-level profile pages return to the Profile list.
                 ProfileRoute.Access,
                 ProfileRoute.TestingTriggers,
@@ -282,6 +284,8 @@ fun MainScreen(viewModel: AppViewModel = viewModel()) {
                             contentPadding = contentPadding,
                             route = profileRoute,
                             onOpenAccess = { profileRoute = ProfileRoute.Access },
+                            onOpenBackup = { profileRoute = ProfileRoute.Backup },
+                            onOpenAppearance = { profileRoute = ProfileRoute.Appearance },
                             onOpenTestingTriggers = { profileRoute = ProfileRoute.TestingTriggers },
                             onOpenAbout = { profileRoute = ProfileRoute.About },
                             onOpenUpdates = { profileRoute = ProfileRoute.AppUpdates },
@@ -344,6 +348,8 @@ fun MainScreen(viewModel: AppViewModel = viewModel()) {
                         ProfileRoute.AppUpdates -> "Updates"
                         ProfileRoute.Changelog -> stringResource(R.string.profile_version)
                         ProfileRoute.PermissionDetails -> stringResource(R.string.profile_permissions_title)
+                        ProfileRoute.Backup -> "Backup & restore"
+                        ProfileRoute.Appearance -> "Appearance"
                         ProfileRoute.List -> stringResource(R.string.nav_profile)
                     }
                 } else when (settingsRoute) {
