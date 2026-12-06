@@ -125,6 +125,8 @@ enum class ProfileRoute {
     Changelog,
     PermissionDetails,
     AppUpdates,
+    Backup,
+    Appearance,
 }
 
 @Composable
@@ -140,6 +142,8 @@ fun ProfileTab(
     onOpenPermissionDetails: () -> Unit,
     onExportSettings: () -> Unit,
     onImportSettings: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenAppearance: () -> Unit,
 ) {
     val routeStateHolder = rememberSaveableStateHolder()
     AnimatedContent(
@@ -176,6 +180,8 @@ fun ProfileTab(
                     onOpenPermissionDetails = onOpenPermissionDetails,
                     onExportSettings = onExportSettings,
                     onImportSettings = onImportSettings,
+                    onOpenBackup = onOpenBackup,
+                    onOpenAppearance = onOpenAppearance,
                 )
             }
 
@@ -225,10 +231,9 @@ private fun ProfileList(
     onOpenPermissionDetails: () -> Unit,
     onExportSettings: () -> Unit,
     onImportSettings: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenAppearance: () -> Unit,
 ) {
-    val theme by viewModel.theme.collectAsStateWithLifecycle()
-    val haptics = LocalHapticFeedback.current
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -249,55 +254,26 @@ private fun ProfileList(
             modifier = Modifier.height(20.dp),
         )
 
-        // =====================================================================
-        // APPEARANCE
-        // =====================================================================
-
-        SectionHeader(
-            title = stringResource(R.string.profile_appearance_section),
-            description = stringResource(R.string.profile_appearance_description),
-        )
-
+        // Appearance and backup are dedicated destinations to keep the Profile overview focused.
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp)),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            ThemeCard(
-                selected = theme,
-                onSelect = viewModel::setTheme,
-                shape = RoundedCornerShape(
-                    topStart = 24.dp,
-                    topEnd = 24.dp,
-                    bottomStart = 4.dp,
-                    bottomEnd = 4.dp,
-                ),
+            ProfileDestinationCard(
+                icon = Icons.Rounded.ColorLens,
+                title = "Appearance",
+                description = "Choose your app theme and language",
+                onClick = onOpenAppearance,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
             )
-
-            LanguageCard(
-                shape = RoundedCornerShape(
-                    topStart = 4.dp,
-                    topEnd = 4.dp,
-                    bottomStart = 24.dp,
-                    bottomEnd = 24.dp,
-                ),
+            ProfileDestinationCard(
+                icon = Icons.Rounded.Layers,
+                title = "Backup & restore",
+                description = "Export your settings or restore them from a backup",
+                onClick = onOpenBackup,
+                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp, topStart = 4.dp, topEnd = 4.dp),
             )
         }
-
-        // =====================================================================
-        // BACKUP & RESTORE
-        // =====================================================================
-
-        SectionHeader(
-            title = stringResource(R.string.profile_backup_section),
-            description = stringResource(R.string.profile_backup_description),
-        )
-
-        ExportSettingsCard(
-            onExportSettings = onExportSettings,
-            onImportSettings = onImportSettings,
-        )
 
         // =====================================================================
         // PROFILE SUBPAGES
@@ -350,6 +326,78 @@ private fun ProfileList(
         Spacer(
             modifier = Modifier.height(8.dp),
         )
+    }
+}
+
+@Composable
+private fun BackupSubpage(
+    contentPadding: PaddingValues,
+    onExportSettings: () -> Unit,
+    onImportSettings: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SectionHeader(
+            title = "Backup & restore",
+            description = "Keep a portable copy of your Expressive Island settings and restore it whenever needed.",
+        )
+        ExportSettingsCard(
+            onExportSettings = onExportSettings,
+            onImportSettings = onImportSettings,
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Before restoring", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Choose a backup JSON file created by Expressive Island. Importing applies the settings stored in that file and may replace your current configuration.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Backup tips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Save exported files somewhere safe, such as cloud storage or another device. Create a fresh backup before making major changes or moving to a new phone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceSubpage(
+    viewModel: AppViewModel,
+    contentPadding: PaddingValues,
+) {
+    val theme by viewModel.theme.collectAsStateWithLifecycle()
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SectionHeader(
+            title = "Appearance",
+            description = "Personalise how Expressive Island looks and choose the language used throughout the app.",
+        )
+        ThemeCard(
+            selected = theme,
+            onSelect = viewModel::setTheme,
+            shape = RoundedCornerShape(24.dp),
+        )
+        LanguageCard(shape = RoundedCornerShape(24.dp))
     }
 }
 
