@@ -2415,12 +2415,27 @@ private fun DevAvatar() {
             val cy = size.height / 2f
             val radius = minOf(size.width, size.height) * 0.49f
             val points = 12
-            for (i in 0 until points) {
+            val vertices = (0 until points).map { i ->
                 val angle = -PI / 2.0 + (2.0 * PI * i / points)
                 val r = radius * if (i % 2 == 0) 1f else 0.91f
-                val x = cx + (cos(angle) * r).toFloat()
-                val y = cy + (sin(angle) * r).toFloat()
-                if (i == 0) moveTo(x, y) else lineTo(x, y)
+                androidx.compose.ui.geometry.Offset(
+                    cx + (cos(angle) * r).toFloat(),
+                    cy + (sin(angle) * r).toFloat(),
+                )
+            }
+            val firstMid = androidx.compose.ui.geometry.Offset(
+                (vertices.last().x + vertices.first().x) / 2f,
+                (vertices.last().y + vertices.first().y) / 2f,
+            )
+            moveTo(firstMid.x, firstMid.y)
+            vertices.forEachIndexed { index, point ->
+                val next = vertices[(index + 1) % points]
+                quadraticTo(
+                    point.x,
+                    point.y,
+                    (point.x + next.x) / 2f,
+                    (point.y + next.y) / 2f,
+                )
             }
             close()
         }
