@@ -1371,10 +1371,10 @@ private fun PermissionGroupCard(
 
             // Explicit action/status affordance restored.
             Surface(
-                modifier = Modifier.clickable(
-                    onClick = onClick,
-                ),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onClick),
+                shape = CircleShape,
                 color = if (granted) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -1920,11 +1920,8 @@ private fun VersionCard(
         versionName.contains('-')
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                onClick = onClick,
-            ),
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor =
