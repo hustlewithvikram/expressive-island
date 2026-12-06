@@ -73,6 +73,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,6 +91,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.GenericShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -102,6 +104,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -203,10 +208,7 @@ fun ProfileTab(
             }
 
             ProfileRoute.About -> {
-                AboutSubpage(
-                    contentPadding = contentPadding,
-                    onOpenChangelog = onOpenChangelog,
-                )
+                AboutSubpage(contentPadding = contentPadding)
             }
 
             ProfileRoute.Changelog -> {
@@ -876,13 +878,14 @@ private fun TestingTriggersSubpage(contentPadding: PaddingValues) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AboutSubpage(
     contentPadding: PaddingValues,
-    onOpenChangelog: () -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    var showChangelog by rememberSaveable { mutableStateOf(false) }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—"
     }
@@ -897,25 +900,92 @@ private fun AboutSubpage(
     val githubProfileUrl = stringResource(R.string.profile_github_url)
     val coffeeUrl = stringResource(R.string.profile_coffee_url)
     val linkedInUrl = stringResource(R.string.profile_linkedin_url)
+    val releasesUrl = "https://github.com/hustlewithvikram/expressive-island/releases"
+    val issuesUrl = "https://github.com/hustlewithvikram/expressive-island/issues"
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionHeader(title = stringResource(R.string.profile_about_title), description = stringResource(R.string.profile_about_description_extra))
+        SectionHeader(
+            title = stringResource(R.string.profile_about_title),
+            description = stringResource(R.string.profile_about_description_extra),
+        )
+
+        // Version and release notes are the most useful app-level information, so keep them first.
         VersionCard(
             versionName = versionName,
             onClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onOpenChangelog()
+                showChangelog = true
             },
         )
+
+        SectionHeader(title = "Project", description = "Explore the source, releases, and ways to help improve the app")
         GitHubCard(onClick = { openUrl(githubProjectUrl) })
+        AboutLinkCard(
+            icon = Icons.Rounded.SystemUpdate,
+            title = "All releases",
+            subtitle = "Browse versions and download release builds",
+            onClick = { openUrl(releasesUrl) },
+        )
+        AboutLinkCard(
+            icon = Icons.Rounded.BugReport,
+            title = "Report a bug or request a feature",
+            subtitle = "Share feedback on the project's issue tracker",
+            onClick = { openUrl(issuesUrl) },
+        )
+        AboutLinkCard(
+            icon = Icons.Rounded.Coffee,
+            title = "Support the project",
+            subtitle = "Help support ongoing development",
+            onClick = { openUrl(coffeeUrl) },
+        )
+
+        SectionHeader(title = "Developer", description = "The person behind Expressive Island")
         DevCard(
             onOpenGitHub = { openUrl(githubProfileUrl) },
             onOpenCoffee = { openUrl(coffeeUrl) },
             onOpenLinkedIn = { openUrl(linkedInUrl) },
         )
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (showChangelog) {
+        ModalBottomSheet(
+            onDismissRequest = { showChangelog = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            dragHandle = {
+                androidx.compose.material3.BottomSheetDefaults.DragHandle()
+            },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "What's new",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Release history and improvements",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.IconButton(onClick = { showChangelog = false }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close changelog")
+                    }
+                }
+                ChangelogScreen(PaddingValues(bottom = 28.dp))
+            }
+        }
     }
 }
 
@@ -2155,6 +2225,34 @@ private fun GitHubCard(
     }
 }
 
+@Composable
+private fun AboutLinkCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 // =============================================================================
 // DEVELOPER
 // =============================================================================
@@ -2310,21 +2408,28 @@ private fun DeveloperAction(
 
 @Composable
 private fun DevAvatar() {
+    // Scalloped cookie silhouette inspired by Android's expressive shape family.
+    val cookieShape = remember {
+        GenericShape { size, _ ->
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val radius = minOf(size.width, size.height) * 0.49f
+            val points = 12
+            for (i in 0 until points) {
+                val angle = -PI / 2.0 + (2.0 * PI * i / points)
+                val r = radius * if (i % 2 == 0) 1f else 0.91f
+                val x = cx + (cos(angle) * r).toFloat()
+                val y = cy + (sin(angle) * r).toFloat()
+                if (i == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
+        }
+    }
     Image(
-        painter =
-            painterResource(
-                R.drawable.dev_avatar,
-            ),
-        contentDescription =
-            stringResource(
-                R.string.dev_card_avatar,
-            ),
+        painter = painterResource(R.drawable.dev_avatar),
+        contentDescription = stringResource(R.string.dev_card_avatar),
         contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .size(112.dp)
-            .clip(
-                RoundedCornerShape(28.dp),
-            ),
+        modifier = Modifier.size(112.dp).clip(cookieShape),
     )
 }
 
