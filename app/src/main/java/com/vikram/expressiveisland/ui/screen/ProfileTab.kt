@@ -12,6 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +90,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -111,6 +115,7 @@ import com.vikram.expressiveisland.ui.AppViewModel
 import com.vikram.expressiveisland.ui.components.ExpressiveSegmentedRow
 import com.vikram.expressiveisland.ui.pageTransition
 import com.vikram.expressiveisland.ui.theme.AppTheme
+import com.vikram.expressiveisland.ui.theme.ThemeColorPreset
 
 /**
  * Screens reachable from the Profile tab.
@@ -550,6 +555,7 @@ private fun AppearanceSubpage(
     contentPadding: PaddingValues,
 ) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val colorPreset by viewModel.themeColorPreset.collectAsStateWithLifecycle()
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -560,7 +566,9 @@ private fun AppearanceSubpage(
         )
         ThemeCard(
             selected = theme,
+            selectedPreset = colorPreset,
             onSelect = viewModel::setTheme,
+            onPresetSelect = viewModel::setThemeColorPreset,
             shape = RoundedCornerShape(24.dp),
         )
         LanguageCard(shape = RoundedCornerShape(24.dp))
@@ -1695,44 +1703,103 @@ private fun AppHeader() {
 @Composable
 private fun ThemeCard(
     selected: AppTheme,
+    selectedPreset: ThemeColorPreset,
     onSelect: (AppTheme) -> Unit,
+    onPresetSelect: (ThemeColorPreset) -> Unit,
     shape: RoundedCornerShape,
 ) {
+    val darkPreview = when (selected) {
+        AppTheme.SYSTEM -> isSystemInDarkTheme()
+        AppTheme.LIGHT -> false
+        AppTheme.DARK -> true
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        colors = CardDefaults.cardColors(
-            containerColor =
-                MaterialTheme.colorScheme.surface,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = stringResource(
-                    R.string.profile_theme,
-                ),
+                text = stringResource(R.string.profile_theme),
                 style = MaterialTheme.typography.labelLarge,
             )
-
             ExpressiveSegmentedRow(
-                options = AppTheme.entries.map {
-                    stringResource(
-                        it.labelRes,
-                    )
-                },
+                options = AppTheme.entries.map { stringResource(it.labelRes) },
                 selectedIndex = selected.ordinal,
-                onSelect = {
-                    onSelect(
-                        AppTheme.entries[it],
-                    )
-                },
+                onSelect = { onSelect(AppTheme.entries[it]) },
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Color palette",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Choose coordinated primary and secondary colors",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ThemeColorPreset.entries.forEach { preset ->
+                    val isSelected = selectedPreset == preset
+                    val primary = when {
+                        preset == ThemeColorPreset.SYSTEM -> MaterialTheme.colorScheme.primary
+                        darkPreview -> Color(preset.darkPrimary!!)
+                        else -> Color(preset.lightPrimary!!)
+                    }
+                    val secondary = when {
+                        preset == ThemeColorPreset.SYSTEM -> MaterialTheme.colorScheme.secondary
+                        darkPreview -> Color(preset.darkSecondary!!)
+                        else -> Color(preset.lightSecondary!!)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(18.dp),
+                            )
+                            .clickable { onPresetSelect(preset) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Surface(
+                                modifier = Modifier.size(22.dp),
+                                shape = CircleShape,
+                                color = primary,
+                            ) {}
+                            Surface(
+                                modifier = Modifier.size(22.dp),
+                                shape = CircleShape,
+                                color = secondary,
+                            ) {}
+                        }
+                        Text(
+                            text = preset.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
     }
 }
