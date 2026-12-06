@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Layers
@@ -155,7 +156,7 @@ fun ProfileTab(
             fun depth(value: ProfileRoute): Int = when (value) {
                 ProfileRoute.List -> 0
                 ProfileRoute.Access, ProfileRoute.TestingTriggers, ProfileRoute.About,
-                ProfileRoute.AppUpdates -> 1
+                ProfileRoute.AppUpdates, ProfileRoute.Backup, ProfileRoute.Appearance -> 1
                 ProfileRoute.PermissionDetails, ProfileRoute.Changelog -> 2
             }
             val dir = if (depth(targetState) > depth(initialState)) 1 else -1
@@ -214,6 +215,9 @@ fun ProfileTab(
             ProfileRoute.PermissionDetails -> {
                 PermissionDetailsScreen(contentPadding)
             }
+
+            ProfileRoute.Backup -> BackupSubpage(contentPadding, onExportSettings, onImportSettings)
+            ProfileRoute.Appearance -> AppearanceSubpage(viewModel, contentPadding)
         }
         }
     }
