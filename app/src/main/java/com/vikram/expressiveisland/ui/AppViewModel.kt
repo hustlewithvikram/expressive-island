@@ -485,6 +485,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         appPreferences.setEnabled(packageName, enabled)
     }
 
+    fun setDisabledApps(packages: Set<String>) = viewModelScope.launch {
+        appPreferences.setDisabledPackages(packages)
+    }
+
     fun setAppNormalOnly(packageName: String, normalOnly: Boolean) = viewModelScope.launch {
         appPreferences.setNormalOnly(packageName, normalOnly)
     }
