@@ -276,7 +276,8 @@ fun PermissionDetailsScreen(
             .fillMaxWidth()
             .heightIn(max = 760.dp)
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         IntroCard()
