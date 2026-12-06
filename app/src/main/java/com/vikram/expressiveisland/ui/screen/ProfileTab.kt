@@ -44,7 +44,6 @@ import androidx.compose.material.icons.automirrored.rounded.PhoneCallback
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Downloading
@@ -197,10 +196,7 @@ fun ProfileTab(
             }
 
             ProfileRoute.Access -> {
-                AccessSubpage(
-                    contentPadding = contentPadding,
-                    onOpenPermissionDetails = onOpenPermissionDetails,
-                )
+                AccessSubpage(contentPadding = contentPadding)
             }
 
             ProfileRoute.TestingTriggers -> {
@@ -641,7 +637,7 @@ private fun LanguageCard(shape: RoundedCornerShape) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.size(46.dp),
             ) {
@@ -832,13 +828,13 @@ private fun ProfileDestinationCard(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun AccessSubpage(
     contentPadding: PaddingValues,
-    onOpenPermissionDetails: () -> Unit,
 ) {
     val context = LocalContext.current
     val status = rememberPermissionStatus()
-    val haptics = LocalHapticFeedback.current
+    var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     val wifiPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { }
@@ -856,13 +852,23 @@ private fun AccessSubpage(
         AccessSection(
             status = status,
             context = context,
-            onOpenPermissionDetails = {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onOpenPermissionDetails()
-            },
+            onOpenPermissionDetails = { showPermissionDetails = true },
             onRequestWifiPermissions = requestWifiPermissions,
         )
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (showPermissionDetails) {
+        ModalBottomSheet(
+            onDismissRequest = { showPermissionDetails = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            PermissionDetailsScreen(
+                contentPadding = PaddingValues(bottom = 28.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 760.dp),
+            )
+        }
     }
 }
 
@@ -922,30 +928,37 @@ private fun AboutSubpage(
         )
 
         SectionHeader(title = "Project", description = "Explore the source, releases, and ways to help improve the app")
-        GitHubCard(onClick = { openUrl(githubProjectUrl) })
-        AboutLinkCard(
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            GitHubCard(onClick = { openUrl(githubProjectUrl) }, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+            AboutLinkCard(
             icon = Icons.Rounded.SystemUpdate,
             title = "All releases",
             subtitle = "Browse versions and download release builds",
             onClick = { openUrl(releasesUrl) },
+            shape = RoundedCornerShape(4.dp),
         )
         AboutLinkCard(
             icon = Icons.Rounded.Info,
             title = "Report a bug or request a feature",
             subtitle = "Share feedback on the project's issue tracker",
             onClick = { openUrl(issuesUrl) },
+            shape = RoundedCornerShape(4.dp),
         )
         AboutLinkCard(
             icon = Icons.Rounded.Coffee,
             title = "Support the project",
             subtitle = "Help support ongoing development",
             onClick = { openUrl(coffeeUrl) },
+            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp, topStart = 4.dp, topEnd = 4.dp),
         )
+        }
 
         SectionHeader(title = "Developer", description = "The person behind Expressive Island")
         DevCard(
             onOpenGitHub = { openUrl(githubProfileUrl) },
-            onOpenCoffee = { openUrl(coffeeUrl) },
             onOpenLinkedIn = { openUrl(linkedInUrl) },
         )
         Spacer(Modifier.height(8.dp))
@@ -2157,14 +2170,12 @@ private fun ExportSettingsCard(
 @Composable
 private fun GitHubCard(
     onClick: () -> Unit,
+    shape: RoundedCornerShape,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                onClick = onClick,
-            ),
-        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor =
                 MaterialTheme.colorScheme.surface,
@@ -2231,11 +2242,12 @@ private fun AboutLinkCard(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    shape: RoundedCornerShape,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Row(
@@ -2260,7 +2272,6 @@ private fun AboutLinkCard(
 @Composable
 private fun DevCard(
     onOpenGitHub: () -> Unit,
-    onOpenCoffee: () -> Unit,
     onOpenLinkedIn: () -> Unit,
 ) {
     Card(
@@ -2358,18 +2369,6 @@ private fun DevCard(
                     onClick = onOpenLinkedIn,
                 )
 
-                DeveloperAction(
-                    modifier = Modifier.weight(1f),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Coffee,
-                            contentDescription = null,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    },
-                    label = "Buy me a coffee",
-                    onClick = onOpenCoffee,
-                )
             }
         }
     }
