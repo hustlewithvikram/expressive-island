@@ -2357,6 +2357,19 @@ private fun DevCard(
                     ),
                     onClick = onOpenLinkedIn,
                 )
+
+                DeveloperAction(
+                    modifier = Modifier.weight(1f),
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Coffee,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    },
+                    label = "Buy me a coffee",
+                    onClick = onOpenCoffee,
+                )
             }
         }
     }
