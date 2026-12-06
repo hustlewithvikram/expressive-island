@@ -340,7 +340,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Expressive Island", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("Installed version $installedVersion", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
+                        Text("Installed version $installedVersion", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     Icon(Icons.Rounded.SystemUpdateAlt, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
                 }
@@ -348,7 +348,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BuildDetail("Installed version", installedVersion)
                     Spacer(Modifier.weight(1f))
-                    Text(if (isDebug) "Dev builds" else "Stable releases", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
+                    Text(if (isDebug) "Dev builds" else "Stable releases", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                     BuildSummaryCard("Installed", installedBranch, installedRunNumber, installedCommit, Modifier.weight(1f))
