@@ -538,7 +538,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 installDialog = false
                 context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
                     .edit().putBoolean("install_prompt_dismissed", true).apply()
-            }) { Text("Cancel") }
+            }) { Text("Later") }
         },
     )
 }
