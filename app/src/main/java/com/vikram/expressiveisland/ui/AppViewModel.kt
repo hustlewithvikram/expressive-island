@@ -77,6 +77,7 @@ import com.vikram.expressiveisland.data.SwipeDismissTarget
 import com.vikram.expressiveisland.data.ThemePreferences
 import com.vikram.expressiveisland.overlay.satellite.SatellitePosition
 import com.vikram.expressiveisland.ui.theme.AppTheme
+import com.vikram.expressiveisland.ui.theme.ThemeColorPreset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -262,6 +263,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = AppTheme.SYSTEM,
+        )
+
+    val themeColorPreset: StateFlow<ThemeColorPreset> =
+        themePreferences.colorPreset.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ThemeColorPreset.SYSTEM,
         )
 
     val behaviour: StateFlow<BehaviourSettings> =
@@ -802,6 +810,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun resetLayout() = viewModelScope.launch { layoutPreferences.reset() }
 
     fun setTheme(theme: AppTheme) = viewModelScope.launch { themePreferences.setTheme(theme) }
+
+    fun setThemeColorPreset(preset: ThemeColorPreset) = viewModelScope.launch {
+        themePreferences.setColorPreset(preset)
+    }
 
     fun setCutoutEnabled(enabled: Boolean) = viewModelScope.launch {
         behaviourPreferences.setCutoutEnabled(enabled)
