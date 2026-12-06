@@ -19,9 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.BatteryAlert
-import androidx.compose.material.icons.rounded.BatteryFull
-import androidx.compose.material.icons.rounded.PowerOff
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -45,7 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vikram.expressiveisland.core.CutoutSignal
 import com.vikram.expressiveisland.core.IslandEventBus
-import com.vikram.expressiveisland.core.SystemEventType
 import com.vikram.expressiveisland.core.SystemEventFamily
 import com.vikram.expressiveisland.notifications.TestCaller
 import com.vikram.expressiveisland.notifications.TestNotifier
