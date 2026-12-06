@@ -112,6 +112,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         }
         target.delete()
         prefs.edit()
+            .putBoolean("install_prompt_dismissed", false)
             .putLong("download_id", -2L)
             .putString("download_url", info.apkUrl)
             .putString("download_version", info.version)
@@ -134,7 +135,10 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 progress = 1f
                 downloading = false
                 downloadSpeed = 0L
-                prefs.edit().putBoolean("download_complete", true).apply()
+                prefs.edit()
+                    .putBoolean("download_complete", true)
+                    .putBoolean("install_prompt_dismissed", false)
+                    .apply()
                 installDialog = true
             },
             onFailure = { message ->
@@ -223,7 +227,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                     if (completedFile.exists() && completedFile.length() > 0L) {
                         apk = completedFile
                         downloadedUpdate = savedUpdateInfo(prefs, channel)
-                        installDialog = true
+                        if (!prefs.getBoolean("install_prompt_dismissed", false)) installDialog = true
                     }
                 }
             }
@@ -261,7 +265,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                                 apk = file
                                 downloadedUpdate = savedUpdateInfo(prefs, channel)
                                 progress = 1f
-                                installDialog = true
+                                if (!prefs.getBoolean("install_prompt_dismissed", false)) installDialog = true
                             } else error = "Download finished but the APK file is missing. Download it again."
                         }
                         DownloadManager.STATUS_FAILED -> {
@@ -471,35 +475,72 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
             }
         }
     }
-    if(cancelDialog) AlertDialog(onDismissRequest={cancelDialog=false},title={Text("Cancel download?")},text={Text("The partial APK will be deleted.")},
-        confirmButton={TextButton(onClick={
-            cancelDialog=false
-            val prefs=context.getSharedPreferences("app_update_download",Context.MODE_PRIVATE)
-            val id=prefs.getLong("download_id",-1L)
-            GithubUpdateTransfer.cancel()
-            if(id>=0L) runCatching { (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
-            val target=File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"expressive-island-update.apk")
-            target.delete()
-            File(target.parentFile,"expressive-island-update.apk.parts").deleteRecursively()
-            prefs.edit().clear().apply()
-            downloadId=-1L; downloading=false; progress=0f; downloadSpeed=0L
-        }) { Text("Cancel download") }},
-        dismissButton={TextButton(onClick={cancelDialog=false}) { Text("Keep downloading") }})
-    if(discardDialog) AlertDialog(onDismissRequest={discardDialog=false},title={Text("Discard downloaded APK?")},text={Text("The downloaded APK will be deleted. You can download it again later.")},confirmButton={TextButton(onClick={discardDialog=false;discardDownloadedApk()}) { Text("Discard APK") }},dismissButton={TextButton(onClick={discardDialog=false}) { Text("Keep APK") }})
-    if(installDialog) AlertDialog(onDismissRequest={installDialog=false},title={Text("Install update?")},text={Text("The APK is ready. Android will ask you to confirm installation.")},
-        confirmButton={TextButton(onClick={
-            installDialog=false
-            val file=apk ?: return@TextButton
-            try {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-                    error = "Allow installs from this source, then return and tap Install update again."
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")))
-                    return@TextButton
-                }
-                val uri=FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",file)
-                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch(e:Exception) { error="Unable to open installer: ${e.message ?: "unknown error"}" }
-        }) { Text("Install") }},dismissButton={TextButton(onClick={installDialog=false}) { Text("Later") }})
+    if (cancelDialog) AlertDialog(
+        onDismissRequest = { cancelDialog = false },
+        title = { Text("Cancel download?") },
+        text = { Text("The partial APK will be deleted.") },
+        confirmButton = {
+            Button(
+                onClick = {
+                    cancelDialog = false
+                    val prefs = context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
+                    val id = prefs.getLong("download_id", -1L)
+                    GithubUpdateTransfer.cancel()
+                    if (id >= 0L) runCatching { (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
+                    val target = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "expressive-island-update.apk")
+                    target.delete()
+                    File(target.parentFile, "expressive-island-update.apk.parts").deleteRecursively()
+                    prefs.edit().clear().apply()
+                    downloadId = -1L; downloading = false; progress = 0f; downloadSpeed = 0L
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            ) { Text("Cancel") }
+        },
+        dismissButton = { OutlinedButton(onClick = { cancelDialog = false }) { Text("Keep") } },
+    )
+    if (discardDialog) AlertDialog(
+        onDismissRequest = { discardDialog = false },
+        title = { Text("Discard downloaded APK?") },
+        text = { Text("The downloaded APK will be deleted. You can download it again later.") },
+        confirmButton = {
+            Button(
+                onClick = { discardDialog = false; discardDownloadedApk() },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            ) { Text("Discard APK") }
+        },
+        dismissButton = { OutlinedButton(onClick = { discardDialog = false }) { Text("Keep") } },
+    )
+    if (installDialog) AlertDialog(
+        onDismissRequest = {
+            installDialog = false
+            context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
+                .edit().putBoolean("install_prompt_dismissed", true).apply()
+        },
+        title = { Text("Install update?") },
+        text = { Text("The APK is ready. Android will ask you to confirm installation.") },
+        confirmButton = {
+            Button(onClick = {
+                installDialog = false
+                val file = apk ?: return@Button
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                        error = "Allow installs from this source, then return and tap Install update again."
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+                        return@Button
+                    }
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) { error = "Unable to open installer: ${e.message ?: "unknown error"}" }
+            }) { Text("Install") }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = {
+                installDialog = false
+                context.getSharedPreferences("app_update_download", Context.MODE_PRIVATE)
+                    .edit().putBoolean("install_prompt_dismissed", true).apply()
+            }) { Text("Cancel") }
+        },
+    )
 }
 
 
