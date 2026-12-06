@@ -40,6 +40,25 @@ body:
       description: Explain how you think this should work. Include an example flow if possible.
     validations:
       required: true
+  - type: checkboxes
+    id: tags
+    attributes:
+      label: Additional tags
+      description: Select every tag that fits this idea.
+      options:
+        - label: UI / UX
+        - label: Customization
+        - label: Animation
+        - label: Notifications
+        - label: Calls
+        - label: Music / media
+        - label: System events
+        - label: Automation
+        - label: Performance
+        - label: Accessibility
+        - label: Integrations
+    validations:
+      required: false
   - type: textarea
     id: alternatives
     attributes:
