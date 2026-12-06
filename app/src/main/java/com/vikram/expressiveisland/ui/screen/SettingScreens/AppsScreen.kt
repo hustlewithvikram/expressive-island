@@ -196,6 +196,8 @@ internal fun AppsScreen(
                 AppFilter.ENABLED -> isEnabled
                 AppFilter.DISABLED -> !isEnabled
                 AppFilter.NORMAL_ONLY -> isNormalOnly
+                AppFilter.USER -> !app.isSystemApp
+                AppFilter.SYSTEM -> app.isSystemApp
             }
 
             matchesQuery && matchesFilter
