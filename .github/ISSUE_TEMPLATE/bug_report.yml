@@ -92,6 +92,24 @@ body:
       placeholder: "Google Pixel 10a"
     validations:
       required: true
+  - type: checkboxes
+    id: tags
+    attributes:
+      label: Additional tags
+      description: Select every tag that fits this report.
+      options:
+        - label: UI / UX
+        - label: Animation
+        - label: Notifications
+        - label: Calls
+        - label: Music / media
+        - label: System events
+        - label: Performance
+        - label: Permissions / integrations
+        - label: Crash
+        - label: Device compatibility
+    validations:
+      required: false
   - type: textarea
     id: logs
     attributes:
