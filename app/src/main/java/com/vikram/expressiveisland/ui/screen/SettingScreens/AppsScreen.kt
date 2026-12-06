@@ -153,8 +153,11 @@ internal fun AppsScreen(
 
     fun applyBulkEnabled(enabled: Boolean) {
         val previous = disabled
+        val visiblePackages = loaded.map { it.packageName }.toSet()
         bulkChangeUndo = previous
-        viewModel.setDisabledApps(if (enabled) emptySet() else loaded.map { it.packageName }.toSet())
+        viewModel.setDisabledApps(
+            if (enabled) previous - visiblePackages else previous + visiblePackages,
+        )
         snackbarTimeout?.cancel()
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -212,7 +215,7 @@ internal fun AppsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
@@ -257,7 +260,7 @@ internal fun AppsScreen(
                                 onSearch = { focusManager.clearFocus() },
                                 expanded = false,
                                 onExpandedChange = {},
-                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 placeholder = {
                                     Text(stringResource(R.string.apps_search_hint))
                                 },
@@ -283,7 +286,7 @@ internal fun AppsScreen(
                         onExpandedChange = {},
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
+                            .height(56.dp)
                             .align(Alignment.CenterVertically),
                         shape = RoundedCornerShape(28.dp),
                         colors = SearchBarDefaults.colors(
@@ -298,7 +301,7 @@ internal fun AppsScreen(
                     IconButton(
                         onClick = { sortDialogVisible = true },
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(56.dp)
                             .align(Alignment.CenterVertically),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
