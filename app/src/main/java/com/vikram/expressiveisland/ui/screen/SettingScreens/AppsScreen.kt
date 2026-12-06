@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -139,10 +138,23 @@ internal fun AppsScreen(
     var bulkChangeUndo by remember { mutableStateOf<Set<String>?>(null) }
     var snackbarTimeout by remember { mutableStateOf<Job?>(null) }
 
+    val loaded = apps
+    if (loaded == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
     fun applyBulkEnabled(enabled: Boolean) {
         val previous = disabled
         bulkChangeUndo = previous
-        viewModel.setDisabledApps(if (enabled) emptySet() else (loaded?.map { it.packageName }?.toSet() ?: emptySet()))
+        viewModel.setDisabledApps(if (enabled) emptySet() else loaded.map { it.packageName }.toSet())
         snackbarTimeout?.cancel()
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -163,19 +175,6 @@ internal fun AppsScreen(
             }
             bulkChangeUndo = null
         }
-    }
-
-    val loaded = apps
-    if (loaded == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator()
-        }
-        return
     }
 
     val filtered = remember(loaded, query, filter, sortOrder, disabled, normalOnly) {
