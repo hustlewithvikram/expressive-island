@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.PhoneCallback
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.vikram.expressiveisland.core.CutoutSignal
 import com.vikram.expressiveisland.core.IslandEventBus
 import com.vikram.expressiveisland.core.SystemEventType
+import com.vikram.expressiveisland.core.SystemEventFamily
 import com.vikram.expressiveisland.notifications.TestCaller
 import com.vikram.expressiveisland.notifications.TestNotifier
 import com.vikram.expressiveisland.R;
@@ -87,6 +89,7 @@ fun TestingScreen(contentPadding: PaddingValues) {
             modifier = Modifier.padding(bottom = 4.dp),
         )
 
+        TriggerSectionTitle("Notifications")
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -106,54 +109,92 @@ fun TestingScreen(contentPadding: PaddingValues) {
             )
 
             TestCard(
+                icon = Icons.Rounded.NotificationsActive,
+                title = "Test notification stacking",
+                onClick = { postWithPermission { TestNotifier.sendPair(context) } },
+            )
+
+            TestCard(
                 icon = Icons.Rounded.Downloading,
                 title = stringResource(R.string.action_send_test_progress),
                 onClick = { postWithPermission { TestNotifier.sendProgress(context) } },
             )
+        }
 
-            TestCard(
-                icon = Icons.Rounded.PowerOff,
-                title = "Test battery unplugged",
-                onClick = {
-                    IslandEventBus.emit(CutoutSignal.System(SystemEventType.CHARGING_STOPPED))
-                },
-            )
-
-            TestCard(
-                icon = Icons.Rounded.BatteryFull,
-                title = "Test battery fully charged",
-                onClick = {
-                    IslandEventBus.emit(CutoutSignal.System(SystemEventType.CHARGING_COMPLETE))
-                },
-            )
-
-            TestCard(
-                icon = Icons.Rounded.BatteryAlert,
-                title = "Test low battery",
-                onClick = {
-                    IslandEventBus.emit(CutoutSignal.System(SystemEventType.BATTERY_LOW))
-                },
-            )
-
+        TriggerSectionTitle("Calls")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape = RoundedCornerShape(24.dp)),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             TestCard(
                 icon = Icons.Rounded.Call,
                 title = stringResource(R.string.action_send_test_call),
                 onClick = { TestCaller.toggle(context, TestCaller.Kind.CONNECTED) },
             )
-
             TestCard(
                 icon = Icons.Rounded.PhoneCallback,
                 title = stringResource(R.string.action_send_test_incoming_call),
                 onClick = { TestCaller.toggle(context, TestCaller.Kind.INCOMING) },
             )
-            
             TestCard(
                 icon = Icons.Rounded.Call,
                 title = "Test outgoing call pill",
                 onClick = { TestCaller.toggle(context, TestCaller.Kind.OUTGOING) },
             )
         }
+
+        TriggerSectionTitle("System events")
+        Text(
+            text = "Trigger individual device-state changes without changing the phone's actual settings.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        SystemEventFamily.entries.forEach { family ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(family.labelRes),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape = RoundedCornerShape(24.dp)),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    family.members.forEach { event ->
+                        TestCard(
+                            icon = event.defaultIcon,
+                            title = stringResource(event.labelRes),
+                            onClick = {
+                                IslandEventBus.emit(
+                                    CutoutSignal.System(type = event, isTest = true),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
+}
+
+/** Small label separating the trigger groups. */
+@Composable
+private fun TriggerSectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
+    )
 }
 
 /** One trigger in the list: an icon, its label, and the action it fires on tap. */
