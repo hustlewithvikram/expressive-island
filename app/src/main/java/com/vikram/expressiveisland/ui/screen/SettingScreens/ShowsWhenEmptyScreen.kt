@@ -27,6 +27,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -177,6 +181,7 @@ internal fun ShowsWhenEmptyScreen(
         val sweSettings by viewModel.emptyPillInfo.collectAsStateWithLifecycle()
         val activeSweWidgets = if (selectedSideLeft) sweSettings.left else sweSettings.right
         var showSweWidgetPicker by remember { mutableStateOf(false) }
+        var showRemoveAllDialog by remember { mutableStateOf(false) }
         var editingSweWidget by remember { mutableStateOf<com.vikram.expressiveisland.swe.SweWidget?>(null) }
 
         Card(
@@ -184,58 +189,42 @@ internal fun ShowsWhenEmptyScreen(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Smart widgets", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Add widgets to either side. Tap to configure; hold the || grip and drag to reorder. Keep the pill uncluttered by choosing only what fits.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (activeSweWidgets.isEmpty()) {
-                    Text("No widgets on this side yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Text("Hold any widget card and drag it to reorder. Tap a card to edit its settings.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (activeSweWidgets.isEmpty()) Text("No widgets on this side yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 activeSweWidgets.forEachIndexed { index, widget ->
+                    var dragOffset by remember(widget.id) { mutableFloatStateOf(0f) }
+                    val density = LocalDensity.current
                     Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                        modifier = Modifier.fillMaxWidth().graphicsLayer { translationY = dragOffset }
+                            .clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                            .pointerInput(widget.id, activeSweWidgets) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { dragOffset = 0f },
+                                    onDragEnd = {
+                                        val rowHeightPx = with(density) { 72.dp.toPx() }
+                                        val delta = (dragOffset / rowHeightPx).toInt()
+                                        val target = (index + delta).coerceIn(0, activeSweWidgets.lastIndex)
+                                        if (target != index) {
+                                            val reordered = activeSweWidgets.toMutableList()
+                                            val moving = reordered.removeAt(index)
+                                            reordered.add(target, moving)
+                                            viewModel.updateSweWidgets(selectedSideLeft, reordered)
+                                        }
+                                        dragOffset = 0f
+                                    },
+                                    onDragCancel = { dragOffset = 0f },
+                                    onDrag = { change, amount -> change.consume(); dragOffset += amount.y },
+                                )
+                            }
                             .clickable { editingSweWidget = widget }
-                            .padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        var dragOffset by remember(widget.id) { mutableFloatStateOf(0f) }
-                        val density = LocalDensity.current
-                        Text(
-                            text = "||",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 10.dp)
-                                .pointerInput(widget.id, activeSweWidgets) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = { dragOffset = 0f },
-                                        onDragEnd = {
-                                            val rowHeightPx = with(density) { 64.dp.toPx() }
-                                            val delta = (dragOffset / rowHeightPx).toInt()
-                                            val target = (index + delta).coerceIn(0, activeSweWidgets.lastIndex)
-                                            if (target != index) {
-                                                val reordered = activeSweWidgets.toMutableList()
-                                                val moving = reordered.removeAt(index)
-                                                reordered.add(target, moving)
-                                                viewModel.updateSweWidgets(selectedSideLeft, reordered)
-                                            }
-                                            dragOffset = 0f
-                                        },
-                                        onDragCancel = { dragOffset = 0f },
-                                        onDrag = { change, amount ->
-                                            change.consume()
-                                            dragOffset += amount.y
-                                        },
-                                    )
-                                },
-                        )
+                        Text("||", style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
                         Column(Modifier.weight(1f)) {
                             Text(widget.type.title, style = MaterialTheme.typography.titleSmall)
                             val detail = when (widget) {
@@ -251,41 +240,51 @@ internal fun ShowsWhenEmptyScreen(
                             }
                             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = {
-                            viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.filterNot { it.id == widget.id })
-                        }) { Icon(Icons.Rounded.Close, contentDescription = "Remove widget") }
+                        IconButton(onClick = { viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.filterNot { it.id == widget.id }) }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Remove widget", tint = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
-                FilledTonalButton(
-                    onClick = { showSweWidgetPicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
-                    Text("Add widget", modifier = Modifier.padding(start = 6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(onClick = { showSweWidgetPicker = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Text("Add widget", modifier = Modifier.padding(start = 6.dp))
+                    }
+                    if (activeSweWidgets.isNotEmpty()) TextButton(onClick = { showRemoveAllDialog = true }) {
+                        Text("Remove all", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }
-
+        if (showRemoveAllDialog) {
+            AlertDialog(
+                onDismissRequest = { showRemoveAllDialog = false },
+                title = { Text("Remove all widgets?") },
+                text = { Text("This removes every widget from the ${if (selectedSideLeft) "left" else "right"} side. The other side stays unchanged.") },
+                confirmButton = { TextButton(onClick = { viewModel.updateSweWidgets(selectedSideLeft, emptyList()); showRemoveAllDialog = false }) {
+                    Text("Remove all", color = MaterialTheme.colorScheme.error)
+                } },
+                dismissButton = { TextButton(onClick = { showRemoveAllDialog = false }) { Text("Cancel") } },
+                shape = RoundedCornerShape(28.dp),
+            )
+        }
         if (showSweWidgetPicker) {
             ModalBottomSheet(onDismissRequest = { showSweWidgetPicker = false }) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Add a widget", style = MaterialTheme.typography.titleLarge)
-                    Text("Each addition creates a separate widget instance.", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    SweWidgetType.entries.forEach { type ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                viewModel.addSweWidget(selectedSideLeft, type)
-                                showSweWidgetPicker = false
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(type.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = null)
+                    Text("Each addition creates a separate widget instance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        gridItems(SweWidgetType.entries.toList(), key = { it.name }) { type ->
+                            Surface(modifier = Modifier.fillMaxWidth().clickable {
+                                viewModel.addSweWidget(selectedSideLeft, type); showSweWidgetPicker = false
+                            }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        Icon(Icons.Rounded.Add, contentDescription = "Add ${type.title}", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                    Text(type.title, style = MaterialTheme.typography.titleSmall, minLines = 2)
+                                }
                             }
                         }
                     }
