@@ -78,7 +78,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 latest = withContext(Dispatchers.IO) { fetchUpdate(isDebug) }
                 val latestInfo = latest
                 if (latestInfo?.apkUrl.isNullOrBlank()) error = "No APK is attached to the latest $channel build."
-                else if (latestInfo != null && isSameBuild(latestInfo, installedRunId, installedCommit)) error = "You are already running the latest $channel build."
+                else if (latestInfo != null && (if (isDebug) isSameBuild(latestInfo, installedRunId, installedCommit) else compareVersions(latestInfo.version, installedVersion) <= 0)) error = "You are already running the latest $channel version (${latestInfo.version})."
                 else if (apk != null && latestInfo != null && downloadedUpdate != null && isSameBuild(latestInfo, downloadedUpdate!!.runId, downloadedUpdate!!.commit)) error = "The latest update is downloaded and ready to install."
                 else if (apk != null) error = "A newer build is available. Download it to replace the saved APK."
             } catch (e: Exception) {
@@ -281,20 +281,33 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         }
     }
 
-    val latestDiffersFromInstalled = latest?.let { !isSameBuild(it, installedRunId, installedCommit) } == true
+    val latestIsInstalledBuild = latest?.let { info ->
+        isSameBuild(info, installedRunId, installedCommit) &&
+            (isDebug || compareVersions(info.version, installedVersion) <= 0)
+    } == true
+    val latestBranch = latest?.branch?.takeIf { it.isNotBlank() }
+        ?: if (latestIsInstalledBuild) installedBranch else if (checking) "Checking…" else "—"
+    val latestBuildNumber = latest?.runNumber?.takeIf { it.isNotBlank() && it != "Release" }
+        ?: if (latestIsInstalledBuild) installedRunNumber else "—"
+    val latestCommit = latest?.commit?.takeIf { it.isNotBlank() }
+        ?: if (latestIsInstalledBuild) installedCommit else ""
+    val latestDiffersFromInstalled = latest?.let { info ->
+        if (isDebug) !isSameBuild(info, installedRunId, installedCommit)
+        else compareVersions(info.version, installedVersion) > 0
+    } == true
     val latestDiffersFromDownloaded = latest?.let { info ->
         downloadedUpdate == null || !isSameBuild(info, downloadedUpdate!!.runId, downloadedUpdate!!.commit)
     } == true
     val newerDownloaded = apk != null && latestDiffersFromDownloaded && latestDiffersFromInstalled
     val statusContainer = when {
         error?.startsWith("You are already running") == true || error?.startsWith("The latest update is downloaded") == true -> MaterialTheme.colorScheme.primaryContainer
-        error?.startsWith("A newer build") == true -> MaterialTheme.colorScheme.tertiaryContainer
+        error?.startsWith("A newer build") == true || latestDiffersFromInstalled -> MaterialTheme.colorScheme.tertiaryContainer
         error != null && !error!!.startsWith("No APK is attached") -> MaterialTheme.colorScheme.errorContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val statusInk = when {
         error?.startsWith("You are already running") == true || error?.startsWith("The latest update is downloaded") == true -> MaterialTheme.colorScheme.onPrimaryContainer
-        error?.startsWith("A newer build") == true -> MaterialTheme.colorScheme.onTertiaryContainer
+        error?.startsWith("A newer build") == true || latestDiffersFromInstalled -> MaterialTheme.colorScheme.onTertiaryContainer
         error != null && !error!!.startsWith("No APK is attached") -> MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -356,7 +369,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                     BuildSummaryCard("Installed", installedBranch, installedRunNumber, installedCommit, Modifier.weight(1f))
-                    BuildSummaryCard("Latest", latest?.branch ?: if (checking) "Checking…" else "—", latest?.runNumber ?: "—", latest?.commit ?: "", Modifier.weight(1f))
+                    BuildSummaryCard("Latest", latestBranch, latestBuildNumber, latestCommit, Modifier.weight(1f))
                 }
             }
         }
@@ -371,7 +384,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                     Icon(
                         when {
                             error?.startsWith("You are already running") == true || error?.startsWith("The latest update is downloaded") == true -> Icons.Rounded.CheckCircle
-                            error?.startsWith("A newer build") == true -> Icons.Rounded.SystemUpdate
+                            error?.startsWith("A newer build") == true || latestDiffersFromInstalled -> Icons.Rounded.SystemUpdate
                             error != null && !error!!.startsWith("No APK is attached") -> Icons.Rounded.ErrorOutline
                             checking -> Icons.Rounded.Sync
                             else -> Icons.Rounded.Info
@@ -387,11 +400,11 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                             checking -> "Checking for updates"
                             downloading && transferPaused -> "Download paused"
                             downloading -> "Update downloading"
-                            error?.startsWith("You are already running") == true -> "You're up to date"
+                            error?.startsWith("You are already running") == true -> "Already on latest version"
                             error?.startsWith("The latest update is downloaded") == true -> "Ready to install"
-                            error?.startsWith("A newer build") == true -> "Update available"
+                            error?.startsWith("A newer build") == true || latestDiffersFromInstalled -> "Update available"
                             error != null -> "Update status"
-                            latest != null -> "Latest build found"
+                            latest != null -> "Latest release checked"
                             else -> "Check for updates"
                         },
                         style = MaterialTheme.typography.titleMedium,
@@ -461,7 +474,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         } else if (latest != null && error == null && latestDiffersFromInstalled) {
             Button(onClick = { startDownload() }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Download, null); Spacer(Modifier.width(8.dp))
-                Text("Download update · ${latest!!.branch.ifBlank { channel }} #${latest!!.runNumber.ifBlank { "?" }}")
+                Text("Download update · ${latest!!.version}")
             }
             OutlinedButton(onClick = { checkUpdates() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Check again")
@@ -813,7 +826,7 @@ private fun BuildSummaryCard(title: String, branch: String, run: String, commit:
         Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             BuildDetail("Branch", branch.takeIf { it.isNotBlank() && it != "local" } ?: "—")
-            BuildDetail("Run", run.takeIf { it.isNotBlank() && it != "local" } ?: "—")
+            BuildDetail("Build", run.takeIf { it.isNotBlank() && it != "local" } ?: "—")
             BuildDetail("Commit", commit.takeIf { it.isNotBlank() }?.take(8) ?: "—")
         }
     }
@@ -826,6 +839,16 @@ private fun BuildDetail(label: String, value: String) {
     }
 }
 
+private fun compareVersions(left: String, right: String): Int {
+    val leftParts = Regex("\\d+").findAll(left).mapNotNull { it.value.toIntOrNull() }.toList()
+    val rightParts = Regex("\\d+").findAll(right).mapNotNull { it.value.toIntOrNull() }.toList()
+    if (leftParts.isEmpty() || rightParts.isEmpty()) return 0
+    for (index in 0 until maxOf(leftParts.size, rightParts.size)) {
+        val comparison = (leftParts.getOrNull(index) ?: 0).compareTo(rightParts.getOrNull(index) ?: 0)
+        if (comparison != 0) return comparison
+    }
+    return 0
+}
 private fun isSameBuild(info: UpdateInfo, installedRunId: String, installedCommit: String): Boolean {
     // A workflow rerun can create a new APK for the same commit; prefer run identity when available.
     if (info.runId.isNotBlank() && installedRunId.isNotBlank()) return info.runId == installedRunId
@@ -855,8 +878,10 @@ private fun fetchUpdate(debug:Boolean): UpdateInfo {
     val runNumber=(Regex("(?i)(?:Build|Run number):\\*{0,2}\\s*#?([0-9]+)").find(notes)?.groupValues?.get(1)
         ?: Regex("(?i)Build\\s*#([0-9]+)").find(json.optString("name"))?.groupValues?.get(1)).orEmpty()
     val commit=(Regex("https://github.com/[^/]+/[^/]+/commit/([0-9a-f]{7,40})").find(notes)?.groupValues?.get(1)
-        ?: Regex("(?i)Commit:?\\*{0,2}\\s*[^\\n]*?([0-9a-f]{7,40})").find(notes)?.groupValues?.get(1)).orEmpty()
-    val branch=(Regex("(?i)Branch:\\*{0,2}\\s*`?([\\w./-]+)").find(notes)?.groupValues?.get(1)
-        ?: Regex("\\((?:[^)]*?\\s)?([\\w./-]+)\\s*[·|]").find(json.optString("name"))?.groupValues?.get(1)).orEmpty()
-    return UpdateInfo(json.optString("tag_name").removePrefix("v").ifBlank{"Unknown"},notes,runNumber,run,commit,branch,apkUrl,if(debug)"Development" else "Production")
+        ?: Regex("(?i)Commit:?\\*{0,2}\\s*`?([0-9a-f]{7,40})").find(notes)?.groupValues?.get(1)
+        ?: json.optString("target_commitish").takeIf { it.matches(Regex("[0-9a-fA-F]{7,40}")) }).orEmpty()
+    val branch=if (!debug) "main" else (Regex("(?i)Branch:?\\*{0,2}\\s*`?([\\w./-]+)").find(notes)?.groupValues?.get(1) ?: "dev")
+    val resolvedRunNumber = runNumber.ifBlank { if (debug) "—" else "Release" }
+    val displayVersion = if (debug) "Build #${resolvedRunNumber}" else json.optString("tag_name").removePrefix("v").ifBlank{"Unknown"}
+    return UpdateInfo(displayVersion,notes,resolvedRunNumber,run,commit,branch,apkUrl,if(debug)"Development" else "Production")
 }
