@@ -37,6 +37,8 @@ class EmptyPillInfoPreferences(private val context: Context) : JsonSerializable 
                 PillWidgetType.BATTERY -> listOf(SweWidgets.create(com.vikram.expressiveisland.swe.SweWidgetType.BATTERY))
                 PillWidgetType.NETWORK_SPEED -> listOf(SweWidgets.create(com.vikram.expressiveisland.swe.SweWidgetType.NETWORK_SPEED))
                 PillWidgetType.CLOCK -> listOf(SweWidgets.create(com.vikram.expressiveisland.swe.SweWidgetType.CLOCK))
+                PillWidgetType.DATE -> listOf(SweWidgets.create(com.vikram.expressiveisland.swe.SweWidgetType.DATE))
+                PillWidgetType.WEEKDAY -> listOf(SweWidgets.create(com.vikram.expressiveisland.swe.SweWidgetType.WEEKDAY))
                 else -> emptyList()
             }
             if (prefs[LEFT_WIDGETS].isNullOrBlank()) {
