@@ -47,7 +47,6 @@ import com.vikram.expressiveisland.data.EmptyPillInfoPreferences
 import com.vikram.expressiveisland.data.EmptyPillInfoSettings
 import com.vikram.expressiveisland.swe.SweWidget
 import com.vikram.expressiveisland.swe.SweWidgets
-import com.vikram.expressiveisland.data.EmptyPillInfoPreferences
 import com.vikram.expressiveisland.data.EventPreferences
 import com.vikram.expressiveisland.data.IconPreferences
 import com.vikram.expressiveisland.data.IconSource
@@ -119,7 +118,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val permissionDotPreferences = PermissionDotPreferences(application)
     private val satelliteRingPreferences = SatelliteRingPreferences(application)
     private val assistantIntegrationPreferences = AssistantIntegrationPreferences(application)
-    private val emptyPillInfoPreferences = EmptyPillInfoPreferences(application)
     private val emptyPillInfoPreferences = EmptyPillInfoPreferences(application)
 
 
