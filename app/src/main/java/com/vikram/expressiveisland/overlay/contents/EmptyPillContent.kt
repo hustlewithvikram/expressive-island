@@ -155,7 +155,7 @@ private fun RowScope.SwePillWidget(
     when (widget) {
         is SweSpacer -> if (widget.flexible) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(widget.width.dp))
         is SweCustomText -> Text(widget.text, color = color, fontSize = widget.sizeSp.sp,
-            fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
         is SweSimpleWidget -> when (widget.type) {
             SweWidgetType.BATTERY -> {
                 val label = when (widget.batteryStyle) {
@@ -164,7 +164,7 @@ private fun RowScope.SwePillWidget(
                     PillBatteryStyle.VERTICAL -> "▮ $battery"
                     PillBatteryStyle.HORIZONTAL_FILL -> "▰ $battery%"
                 }
-                Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                Text(label, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1,
                     modifier = Modifier.graphicsLayer { if (widget.animateIcon) { scaleX = pulseScale; scaleY = pulseScale } })
             }
             SweWidgetType.SOUND_MODE -> {
@@ -174,31 +174,31 @@ private fun RowScope.SwePillWidget(
                     AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
                     else -> "Sound"
                 }
-                Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(label, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             }
             SweWidgetType.WIFI -> {
                 val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 if (cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true)
-                    Text("Wi-Fi", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("Wi-Fi", color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             }
             SweWidgetType.MOBILE_NETWORK -> {
                 val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 if (cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true)
-                    Text("Mobile", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("Mobile", color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             }
             SweWidgetType.NETWORK_SPEED -> Text(formatPillSpeed(speedBytes, widget.speedFormat),
-                color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             SweWidgetType.CLOCK -> {
                 val pattern = if (widget.clockFormat == PillClockFormat.HOUR_12) {
                     if (widget.showAmPm) "hh:mm a" else "hh:mm"
                 } else "HH:mm"
                 Text(SimpleDateFormat(pattern, Locale.getDefault()).format(Date(now)),
-                    color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             }
             SweWidgetType.DATE -> {
                 val pattern = if (widget.dateStyle == "PARTIAL") "d MMM" else "d MMM yyyy"
                 Text(SimpleDateFormat(pattern, Locale.getDefault()).format(Date(now)),
-                    color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             }
             SweWidgetType.WEEKDAY -> Text(SimpleDateFormat("EEE", Locale.getDefault()).format(Date(now)),
                 color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
