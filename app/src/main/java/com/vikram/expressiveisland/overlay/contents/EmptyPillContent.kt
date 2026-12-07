@@ -48,6 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -441,6 +443,7 @@ private fun formatPillSpeed(bytesPerSecond: Double, format: NetworkSpeedFormat):
 @Composable
 private fun SignalStrengthBars(level: Int, color: Color) {
     Row(
+        modifier = Modifier.semantics { contentDescription = "Signal strength: ${level.coerceIn(0, 4)} of 4 bars" },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
