@@ -72,8 +72,11 @@ jobs:
                   not isinstance(entry.get(k), list) for k in ("features", "bugfixes", "improvements")
               ):
                   raise SystemExit(f"Invalid changelog schema for {v}.")
-          if changelog[0]["version"] != base_tag.removeprefix("v"):
-              raise SystemExit("Newest changelog entry does not match the latest published release.")
+          if changelog[0]["version"] == version:
+              if len(changelog) < 2 or changelog[1]["version"] != base_tag.removeprefix("v"):
+                  raise SystemExit("Pre-added changelog entry must be followed by the latest published release.")
+          elif changelog[0]["version"] != base_tag.removeprefix("v"):
+              raise SystemExit("Newest changelog entry must match the latest published release or the prepared version.")
 
           gradle = Path(sys.argv[3]).read_text(encoding="utf-8")
           name = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
@@ -135,7 +138,12 @@ jobs:
               raise SystemExit("Generated changelog entry has an invalid schema.")
           if not any(entry[key] for key in keys):
               raise SystemExit("No user-facing changes were detected; refusing to publish an empty changelog.")
-          entries.insert(0, entry)
+          if entries[0].get("version") == version:
+              if len(entries) < 2 or entries[1].get("version") != base_tag.removeprefix("v"):
+                  raise SystemExit("Pre-added changelog entry is not immediately above the release baseline.")
+              # Keep the reviewed debug-release JSON entry already committed before merging.
+          else:
+              entries.insert(0, entry)
           changelog_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
           gradle_path = Path("app/build.gradle.kts")
