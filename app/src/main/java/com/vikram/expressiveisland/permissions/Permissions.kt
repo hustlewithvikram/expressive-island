@@ -78,7 +78,7 @@ object Permissions {
         val expected = ComponentName(context, CutoutNotificationListenerService::class.java)
         val enabled = Settings.Secure.getString(
             context.contentResolver,
-            Settings.Secure.ENABLED_NOTIFICATION_LISTENERS,
+            "enabled_notification_listeners",
         ).orEmpty()
         // OEMs may store fully-qualified or shortened service class names.
         return enabled.split(':').any { isEnabledComponent(it, expected) } ||
