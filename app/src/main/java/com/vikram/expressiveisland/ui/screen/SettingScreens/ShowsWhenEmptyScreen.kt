@@ -384,7 +384,12 @@ internal fun ShowsWhenEmptyScreen(
         }
 
         editingSweWidget?.let { editing ->
-            ModalBottomSheet(onDismissRequest = { editingSweWidget = null }) {
+            val widgetEditorSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { editingSweWidget = null },
+                sheetState = widgetEditorSheetState,
+                dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
+            ) {
                 val updateWidget: (com.vikram.expressiveisland.swe.SweWidget) -> Unit = { changed ->
                     viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.map { if (it.id == changed.id) changed else it })
                     editingSweWidget = changed
@@ -410,7 +415,7 @@ internal fun ShowsWhenEmptyScreen(
                                 }
                                 LazyVerticalGrid(
                                     columns = GridCells.Fixed(10),
-                                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                                    modifier = Modifier.fillMaxWidth().height(400.dp),
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
