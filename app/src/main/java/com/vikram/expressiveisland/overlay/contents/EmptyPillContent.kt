@@ -2,6 +2,8 @@ package com.vikram.expressiveisland.overlay.contents
 
 import android.content.Context
 import android.net.TrafficStats
+import android.net.wifi.WifiManager
+import android.media.AudioManager
 import android.os.BatteryManager
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -14,6 +16,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -44,6 +49,12 @@ import com.vikram.expressiveisland.data.NetworkSpeedFormat
 import com.vikram.expressiveisland.data.PillWidgetType
 import com.vikram.expressiveisland.data.PillBatteryStyle
 import com.vikram.expressiveisland.data.PillClockFormat
+import com.vikram.expressiveisland.data.EmptyPillInfoPreferences
+import com.vikram.expressiveisland.swe.SweCustomText
+import com.vikram.expressiveisland.swe.SweSimpleWidget
+import com.vikram.expressiveisland.swe.SweSpacer
+import com.vikram.expressiveisland.swe.SweWidget
+import com.vikram.expressiveisland.swe.SweWidgetType
 import com.vikram.expressiveisland.overlay.MaterialIconCatalog
 import com.vikram.expressiveisland.overlay.loadImageBitmapOrNull
 import com.vikram.expressiveisland.overlay.resolve
@@ -69,6 +80,8 @@ fun EmptyPillContent(
     clockFormat: PillClockFormat = PillClockFormat.HOUR_24,
 ) {
     val context = LocalContext.current
+    val swePreferences = remember(context) { EmptyPillInfoPreferences(context) }
+    val sweSettings by swePreferences.settings.collectAsState(initial = com.vikram.expressiveisland.data.EmptyPillInfoSettings())
     val disc = containerColor?.resolve()
     val glyphColor = if (disc != null && disc.luminance() > 0.5f) PillTextColorDark
         else if (disc != null) PillTextColor else LocalContentColor.current
@@ -113,11 +126,60 @@ fun EmptyPillContent(
 
     Row(Modifier.fillMaxSize().padding(horizontal = (heightDp * 0.30f).dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            PillWidget(leftWidget, bitmap, materialIcon, disc, glyphColor, heightDp, pulseScale, speed, battery, clock, batteryStyle, Modifier, leftPosition)
+        if (sweSettings.left.isNotEmpty() || sweSettings.right.isNotEmpty()) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                sweSettings.left.forEach { widget -> SwePillWidget(widget, heightDp, battery, speed, clock, context) }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                sweSettings.right.asReversed().forEach { widget -> SwePillWidget(widget, heightDp, battery, speed, clock, context) }
+            }
+        } else {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                PillWidget(leftWidget, bitmap, materialIcon, disc, glyphColor, heightDp, pulseScale, speed, battery, clock, batteryStyle, Modifier, leftPosition)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                PillWidget(rightWidget, bitmap, materialIcon, disc, glyphColor, heightDp, pulseScale, speed, battery, clock, batteryStyle, Modifier, rightPosition)
+            }
         }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            PillWidget(rightWidget, bitmap, materialIcon, disc, glyphColor, heightDp, pulseScale, speed, battery, clock, batteryStyle, Modifier, rightPosition)
+    }
+}
+
+
+@Composable
+private fun SwePillWidget(
+    widget: SweWidget,
+    heightDp: Int,
+    battery: Int,
+    speed: String,
+    clock: String,
+    context: Context,
+) {
+    val color = LocalContentColor.current
+    when (widget) {
+        is SweSpacer -> if (widget.flexible) Spacer(Modifier.width(0.dp).weight(1f)) else Spacer(Modifier.width(widget.width.dp))
+        is SweCustomText -> Text(widget.text, color = color, fontSize = widget.sizeSp.sp,
+            fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        is SweSimpleWidget -> when (widget.type) {
+            SweWidgetType.BATTERY -> Text("$battery%", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            SweWidgetType.SOUND_MODE -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val label = when (audio.ringerMode) {
+                    AudioManager.RINGER_MODE_SILENT -> "Silent"
+                    AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+                    else -> "Sound"
+                }
+                Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            SweWidgetType.WIFI -> {
+                val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                if (wifi.isWifiEnabled) Text("Wi-Fi", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            SweWidgetType.MOBILE_NETWORK -> Text("Mobile", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            SweWidgetType.NETWORK_SPEED -> Text(speed, color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            SweWidgetType.CLOCK -> Text(clock, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            else -> Unit
         }
     }
 }
