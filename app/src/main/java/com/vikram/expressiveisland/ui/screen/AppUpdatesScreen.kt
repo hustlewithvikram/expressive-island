@@ -78,7 +78,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 latest = withContext(Dispatchers.IO) { fetchUpdate(isDebug) }
                 val latestInfo = latest
                 if (latestInfo?.apkUrl.isNullOrBlank()) error = "No APK is attached to the latest $channel build."
-                else if (latestInfo != null && isSameBuild(latestInfo, installedRunId, installedCommit)) error = "You are already running the latest $channel build."
+                else if (latestInfo != null && (latestInfo.version == installedVersion.removeSuffix("-debug") || isSameBuild(latestInfo, installedRunId, installedCommit))) error = "You are already running the latest $channel version (${latestInfo.version})."
                 else if (apk != null && latestInfo != null && downloadedUpdate != null && isSameBuild(latestInfo, downloadedUpdate!!.runId, downloadedUpdate!!.commit)) error = "The latest update is downloaded and ready to install."
                 else if (apk != null) error = "A newer build is available. Download it to replace the saved APK."
             } catch (e: Exception) {
@@ -461,7 +461,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         } else if (latest != null && error == null && latestDiffersFromInstalled) {
             Button(onClick = { startDownload() }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Download, null); Spacer(Modifier.width(8.dp))
-                Text("Download update · ${latest!!.branch.ifBlank { channel }} #${latest!!.runNumber.ifBlank { "?" }}")
+                Text("Download update · ${latest!!.version}")
             }
             OutlinedButton(onClick = { checkUpdates() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Check again")
@@ -813,7 +813,7 @@ private fun BuildSummaryCard(title: String, branch: String, run: String, commit:
         Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             BuildDetail("Branch", branch.takeIf { it.isNotBlank() && it != "local" } ?: "—")
-            BuildDetail("Run", run.takeIf { it.isNotBlank() && it != "local" } ?: "—")
+            BuildDetail("Build", run.takeIf { it.isNotBlank() && it != "local" } ?: "—")
             BuildDetail("Commit", commit.takeIf { it.isNotBlank() }?.take(8) ?: "—")
         }
     }
@@ -855,8 +855,9 @@ private fun fetchUpdate(debug:Boolean): UpdateInfo {
     val runNumber=(Regex("(?i)(?:Build|Run number):\\*{0,2}\\s*#?([0-9]+)").find(notes)?.groupValues?.get(1)
         ?: Regex("(?i)Build\\s*#([0-9]+)").find(json.optString("name"))?.groupValues?.get(1)).orEmpty()
     val commit=(Regex("https://github.com/[^/]+/[^/]+/commit/([0-9a-f]{7,40})").find(notes)?.groupValues?.get(1)
-        ?: Regex("(?i)Commit:?\\*{0,2}\\s*[^\\n]*?([0-9a-f]{7,40})").find(notes)?.groupValues?.get(1)).orEmpty()
-    val branch=(Regex("(?i)Branch:\\*{0,2}\\s*`?([\\w./-]+)").find(notes)?.groupValues?.get(1)
-        ?: Regex("\\((?:[^)]*?\\s)?([\\w./-]+)\\s*[·|]").find(json.optString("name"))?.groupValues?.get(1)).orEmpty()
-    return UpdateInfo(json.optString("tag_name").removePrefix("v").ifBlank{"Unknown"},notes,runNumber,run,commit,branch,apkUrl,if(debug)"Development" else "Production")
+        ?: Regex("(?i)Commit:?\\*{0,2}\\s*`?([0-9a-f]{7,40})").find(notes)?.groupValues?.get(1)
+        ?: json.optString("target_commitish").takeIf { it.matches(Regex("[0-9a-fA-F]{7,40}")) }).orEmpty()
+    val branch=if (!debug) "main" else (Regex("(?i)Branch:?\\*{0,2}\\s*`?([\\w./-]+)").find(notes)?.groupValues?.get(1) ?: "dev")
+    val resolvedRunNumber = runNumber.ifBlank { if (debug) "—" else "Release" }
+    return UpdateInfo(json.optString("tag_name").removePrefix("v").ifBlank{"Unknown"},notes,resolvedRunNumber,run,commit,branch,apkUrl,if(debug)"Development" else "Production")
 }
