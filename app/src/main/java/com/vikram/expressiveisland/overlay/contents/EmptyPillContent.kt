@@ -161,7 +161,7 @@ private fun RowScope.SwePillWidget(
         is SweSimpleWidget -> when (widget.type) {
             SweWidgetType.ICON -> {
                 val chosen = MaterialIconCatalog.iconFor(widget.iconName)
-                if (chosen != null) Icon(chosen, contentDescription = widget.iconName, tint = color, modifier = Modifier.size((heightDp * 0.48f).dp))
+                if (chosen != null) Icon(chosen, contentDescription = widget.iconName, tint = color, modifier = Modifier.size(widget.iconSizeDp.dp))
                 else Text("★", color = color, fontSize = fontSize, fontWeight = fontWeight)
             }
             SweWidgetType.BATTERY -> {
