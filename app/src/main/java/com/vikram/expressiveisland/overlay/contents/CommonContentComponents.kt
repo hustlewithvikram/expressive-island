@@ -909,6 +909,7 @@ fun IslandSurface(
     progress: Float,
     appColor: Color? = null,
     adaptiveColor: Color? = null,
+    transparentBackground: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val normalBrush = appearance.backgroundNormal.resolveBrush(appColor, adaptiveColor)
@@ -968,12 +969,12 @@ fun IslandSurface(
         ) {
             CompositionLocalProvider(LocalContentColor provides contentColor) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(normalBrush)
-                    )
-                    if (progress > 0f) {
+                    if (!transparentBackground) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().background(normalBrush)
+                        )
+                    }
+                    if (progress > 0f && !transparentBackground) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
