@@ -115,6 +115,7 @@ private fun persistentPillGroupShape(isFirst: Boolean, isLast: Boolean) = Rounde
  * (event-less) pill a glyph: a "Show icon" toggle, and — while it's on — an icon picker (a custom
  * image or a built-in Material icon) plus a container-colour picker for the disc behind it.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ShowsWhenEmptyScreen(
     viewModel: AppViewModel,
