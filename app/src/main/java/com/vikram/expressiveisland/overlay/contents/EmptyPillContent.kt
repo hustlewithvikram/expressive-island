@@ -43,6 +43,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -157,7 +158,7 @@ private fun RowScope.SwePillWidget(
         is SweSpacer -> if (widget.flexible) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(widget.width.dp))
         is SweCustomText -> Text(widget.text, color = color, fontSize = widget.sizeSp.sp,
             fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
-        is SweSimpleWidget -> when (widget.type) {
+        is SweSimpleWidget -> when (widget.type) {\n            SweWidgetType.ICON -> {\n                val chosen = MaterialIconCatalog.iconFor(widget.iconName)\n                if (chosen != null) Icon(chosen, contentDescription = widget.iconName, tint = color, modifier = Modifier.size((heightDp * 0.48f).dp))\n                else Text("★", color = color, fontSize = fontSize, fontWeight = fontWeight)\n            }
             SweWidgetType.BATTERY -> {
                 val label = when (widget.batteryStyle) {
                     PillBatteryStyle.PERCENTAGE -> "$battery%"
