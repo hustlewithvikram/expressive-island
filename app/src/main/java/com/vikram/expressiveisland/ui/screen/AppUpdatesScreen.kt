@@ -387,7 +387,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                             checking -> "Checking for updates"
                             downloading && transferPaused -> "Download paused"
                             downloading -> "Update downloading"
-                            error?.startsWith("You are already running") == true -> "You're up to date"
+                            error?.startsWith("You are already running") == true -> "Already on latest version"
                             error?.startsWith("The latest update is downloaded") == true -> "Ready to install"
                             error?.startsWith("A newer build") == true -> "Update available"
                             error != null -> "Update status"
