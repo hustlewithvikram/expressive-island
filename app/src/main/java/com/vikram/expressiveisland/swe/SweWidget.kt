@@ -24,11 +24,11 @@ enum class SweWidgetType(val title: String) {
 }
 
 data class SweCustomText(
-    override val id: String, val text: String, val sizeSp: Int = 12, val bold: Boolean = false,
+    override val id: String, val text: String, val sizeSp: Int = 12, val bold: Boolean = false, val colorHex: String = "#FFFFFFFF",
 ) : SweWidget {
     override val type = SweWidgetType.CUSTOM_TEXT
     override fun toJson() = JSONObject().put("id", id).put("type", type.name)
-        .put("text", text).put("sizeSp", sizeSp).put("bold", bold)
+        .put("text", text).put("sizeSp", sizeSp).put("bold", bold).put("colorHex", colorHex)
     override fun widthDp(heightDp: Int) = (text.length.coerceIn(1, 32) * sizeSp * 0.58f + 4f)
 }
 
