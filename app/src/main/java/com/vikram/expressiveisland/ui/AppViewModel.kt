@@ -43,6 +43,7 @@ import com.vikram.expressiveisland.data.DownloadTileSettings
 import com.vikram.expressiveisland.data.DownloadPillProgressStyle
 import com.vikram.expressiveisland.data.DownloadProgressStyle
 import com.vikram.expressiveisland.data.EmptyClickAction
+import com.vikram.expressiveisland.data.EmptyPillInfoPreferences
 import com.vikram.expressiveisland.data.EventPreferences
 import com.vikram.expressiveisland.data.IconPreferences
 import com.vikram.expressiveisland.data.IconSource
@@ -114,6 +115,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val permissionDotPreferences = PermissionDotPreferences(application)
     private val satelliteRingPreferences = SatelliteRingPreferences(application)
     private val assistantIntegrationPreferences = AssistantIntegrationPreferences(application)
+    private val emptyPillInfoPreferences = EmptyPillInfoPreferences(application)
 
 
     val customIcons: StateFlow<Map<SystemEventType, IconSource>> =
@@ -311,6 +313,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         JsonSettings.RECENT_COLORS to recentColorPreferences,
         JsonSettings.STATUS_BAR to statusBarPreferences,
         JsonSettings.PERMISSION_DOT to permissionDotPreferences,
+        JsonSettings.EMPTY_PILL_INFO to emptyPillInfoPreferences,
     )
 
     /**
