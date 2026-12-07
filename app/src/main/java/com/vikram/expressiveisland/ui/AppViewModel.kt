@@ -120,6 +120,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val assistantIntegrationPreferences = AssistantIntegrationPreferences(application)
     private val emptyPillInfoPreferences = EmptyPillInfoPreferences(application)
 
+    init {
+        viewModelScope.launch {
+            emptyPillInfoPreferences.migrateLegacySettings(behaviourPreferences.settings.first())
+        }
+    }
+
 
     val emptyPillInfo: StateFlow<EmptyPillInfoSettings> = emptyPillInfoPreferences.settings.stateIn(
         scope = viewModelScope,
