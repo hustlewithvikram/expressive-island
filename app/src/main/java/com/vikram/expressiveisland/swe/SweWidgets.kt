@@ -39,7 +39,8 @@ object SweWidgets {
                         bold = obj.optBoolean("bold", true),
                         showIcon = obj.optBoolean("showIcon", true),
                         compact = obj.optBoolean("compact", false),
-                        iconName = obj.optString("iconName", "star").take(48),\n                        iconSizeDp = obj.optInt("iconSizeDp", 18).coerceIn(12, 36),
+                        iconName = obj.optString("iconName", "star").take(48),
+                        iconSizeDp = obj.optInt("iconSizeDp", 18).coerceIn(12, 36),
                     )
                 }
             }
