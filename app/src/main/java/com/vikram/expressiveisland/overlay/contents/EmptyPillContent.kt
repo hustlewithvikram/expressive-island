@@ -158,7 +158,12 @@ private fun RowScope.SwePillWidget(
         is SweSpacer -> if (widget.flexible) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(widget.width.dp))
         is SweCustomText -> Text(widget.text, color = color, fontSize = widget.sizeSp.sp,
             fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
-        is SweSimpleWidget -> when (widget.type) {\n            SweWidgetType.ICON -> {\n                val chosen = MaterialIconCatalog.iconFor(widget.iconName)\n                if (chosen != null) Icon(chosen, contentDescription = widget.iconName, tint = color, modifier = Modifier.size((heightDp * 0.48f).dp))\n                else Text("★", color = color, fontSize = fontSize, fontWeight = fontWeight)\n            }
+        is SweSimpleWidget -> when (widget.type) {
+            SweWidgetType.ICON -> {
+                val chosen = MaterialIconCatalog.iconFor(widget.iconName)
+                if (chosen != null) Icon(chosen, contentDescription = widget.iconName, tint = color, modifier = Modifier.size((heightDp * 0.48f).dp))
+                else Text("★", color = color, fontSize = fontSize, fontWeight = fontWeight)
+            }
             SweWidgetType.BATTERY -> {
                 val label = when (widget.batteryStyle) {
                     PillBatteryStyle.PERCENTAGE -> "$battery%"
