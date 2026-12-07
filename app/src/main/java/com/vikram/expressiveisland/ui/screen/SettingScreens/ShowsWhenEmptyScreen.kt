@@ -30,7 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.AutoMirrored\nimport androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
@@ -170,155 +170,12 @@ internal fun ShowsWhenEmptyScreen(
             onSelect = { selectedSideLeft = it == 0 },
             modifier = Modifier.fillMaxWidth(),
         )
-        PillWidgetSlotCard(
-            title = if (selectedSideLeft) "Left side" else "Right side",
-            selected = selectedWidget,
-            shape = RoundedCornerShape(24.dp),
-            onSelect = { viewModel.setPersistentPillWidget(selectedSideLeft, it) },
-        )
-        val widgetPosition = if (selectedSideLeft) behaviour.persistentPillLeftPosition else behaviour.persistentPillRightPosition
-        AnimatedVisibility(visible = selectedWidget == PillWidgetType.NETWORK_SPEED || selectedWidget == PillWidgetType.BATTERY || selectedWidget == PillWidgetType.CLOCK || selectedWidget == PillWidgetType.DATE || selectedWidget == PillWidgetType.WEEKDAY) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Horizontal position", style = MaterialTheme.typography.titleSmall)
-                    Slider(
-                        value = widgetPosition,
-                        onValueChange = { viewModel.setPersistentPillPosition(selectedSideLeft, it) },
-                        valueRange = 0f..1f,
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Start", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Center", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("End", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (selectedWidget == PillWidgetType.BATTERY) {
-                        Text("Battery style", style = MaterialTheme.typography.titleSmall)
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            PillBatteryStyle.entries.chunked(2).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { style ->
-                                        FilterChip(
-                                            selected = behaviour.persistentPillBatteryStyle == style,
-                                            onClick = { viewModel.setPersistentPillBatteryStyle(style) },
-                                            label = { Text(when (style) {
-                                                PillBatteryStyle.PERCENTAGE -> "Percentage"
-                                                PillBatteryStyle.ICON_WITH_PERCENTAGE -> "Icon + %"
-                                                PillBatteryStyle.VERTICAL -> "Vertical"
-                                                PillBatteryStyle.HORIZONTAL_FILL -> "Horizontal fill"
-                                            }) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (selectedWidget == PillWidgetType.CLOCK) {
-                        Text("Clock format", style = MaterialTheme.typography.titleSmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PillClockFormat.entries.forEach { format ->
-                                FilterChip(
-                                    selected = behaviour.persistentPillClockFormat == format,
-                                    onClick = { viewModel.setPersistentPillClockFormat(format) },
-                                    label = { Text(if (format == PillClockFormat.HOUR_12) "12-hour" else "24-hour") },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
 
-        AnimatedVisibility(visible = showIcon) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsToggleCard(
-                    shape = RoundedCornerShape(24.dp),
-                    title = "Animate icon",
-                    description = "Add a subtle pulse animation to this side's icon",
-                    checked = selectedWidget == PillWidgetType.ANIMATED_ICON,
-                    onCheckedChange = { enabled ->
-                        viewModel.setPersistentPillWidget(
-                            selectedSideLeft,
-                            if (enabled) PillWidgetType.ANIMATED_ICON else PillWidgetType.ICON,
-                        )
-                    },
-                )
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        EmptyIconThumbnail(source = source, containerColor = containerColor, size = 64.dp)
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Pill icon", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Use a custom image or a Material icon",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        FilledTonalButton(onClick = { showIconSheet = true }, shape = RoundedCornerShape(18.dp)) {
-                            Icon(Icons.Rounded.Edit, contentDescription = null)
-                            Text(stringResource(R.string.event_change_icon), modifier = Modifier.padding(start = 6.dp))
-                        }
-                    }
-                }
-                ColorPickerCard(
-                    label = stringResource(R.string.shows_when_empty_container_color),
-                    selected = containerColor,
-                    onSelect = { viewModel.setShowsWhenEmptyIconColor(it) },
-                    defaultLabel = stringResource(R.string.label_default),
-                    defaultColor = Color.White,
-                )
-            }
-        }
-
-        AnimatedVisibility(visible = selectedWidget == PillWidgetType.NETWORK_SPEED) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Internet speed format", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Choose how the network speed is displayed.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NetworkSpeedFormat.entries.forEach { format ->
-                            FilterChip(
-                                selected = behaviour.networkSpeedFormat == format,
-                                onClick = { viewModel.setNetworkSpeedFormat(format) },
-                                label = {
-                                    Text(
-                                        when (format) {
-                                            NetworkSpeedFormat.AUTO -> "Auto"
-                                            NetworkSpeedFormat.KBPS -> "KB/s"
-                                            NetworkSpeedFormat.MBPS -> "MB/s"
-                                        },
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Smart Widget Engine: independent ordered widget lists for both sides of the resting pill.
         val sweSettings by viewModel.emptyPillInfo.collectAsStateWithLifecycle()
         val activeSweWidgets = if (selectedSideLeft) sweSettings.left else sweSettings.right
         var showSweWidgetPicker by remember { mutableStateOf(false) }
+        var editingSweWidget by remember { mutableStateOf<com.vikram.expressiveisland.swe.SweWidget?>(null) }
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -327,95 +184,193 @@ internal fun ShowsWhenEmptyScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Smart widgets", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Add multiple items to this side of the resting pill. Drag-free controls let you reorder or remove each item.",
+                    "Add only the information you need. Tap a widget to configure it; each item keeps its own settings when reordered.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (activeSweWidgets.isEmpty()) {
-                    Text("No smart widgets added", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No widgets on this side yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 activeSweWidgets.forEachIndexed { index, widget ->
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .clickable { editingSweWidget = widget }
+                            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(widget.type.title, style = MaterialTheme.typography.titleSmall)
-                            if (widget is com.vikram.expressiveisland.swe.SweCustomText) {
-                                Text(widget.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val detail = when (widget) {
+                                is com.vikram.expressiveisland.swe.SweCustomText -> widget.text
+                                is com.vikram.expressiveisland.swe.SweSpacer -> if (widget.flexible) "Flexible spacer" else "Fixed · ${widget.width} dp"
+                                is com.vikram.expressiveisland.swe.SweSimpleWidget -> when (widget.type) {
+                                    SweWidgetType.BATTERY -> widget.batteryStyle.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+                                    SweWidgetType.NETWORK_SPEED -> widget.speedFormat.name
+                                    SweWidgetType.CLOCK -> if (widget.clockFormat == PillClockFormat.HOUR_12) "12-hour" else "24-hour"
+                                    SweWidgetType.DATE -> widget.dateStyle.lowercase().replaceFirstChar { it.uppercase() }
+                                    else -> "Tap to configure"
+                                }
                             }
-                            if (widget is com.vikram.expressiveisland.swe.SweSpacer) {
-                                Text(if (widget.flexible) "Flexible space" else "${widget.width} dp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(
-                            enabled = index > 0,
-                            onClick = {
-                                val changed = activeSweWidgets.toMutableList()
-                                val item = changed.removeAt(index)
-                                changed.add(index - 1, item)
-                                viewModel.updateSweWidgets(selectedSideLeft, changed)
-                            },
-                        ) { Text("↑") }
-                        TextButton(
-                            enabled = index < activeSweWidgets.lastIndex,
-                            onClick = {
-                                val changed = activeSweWidgets.toMutableList()
-                                val item = changed.removeAt(index)
-                                changed.add(index + 1, item)
-                                viewModel.updateSweWidgets(selectedSideLeft, changed)
-                            },
-                        ) { Text("↓") }
-                        TextButton(
-                            onClick = {
-                                viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.filterNot { it.id == widget.id })
-                            },
-                        ) { Text("Remove") }
+                        IconButton(enabled = index > 0, onClick = {
+                            val changed = activeSweWidgets.toMutableList()
+                            val item = changed.removeAt(index)
+                            changed.add(index - 1, item)
+                            viewModel.updateSweWidgets(selectedSideLeft, changed)
+                        }) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up") }
+                        IconButton(enabled = index < activeSweWidgets.lastIndex, onClick = {
+                            val changed = activeSweWidgets.toMutableList()
+                            val item = changed.removeAt(index)
+                            changed.add(index + 1, item)
+                            viewModel.updateSweWidgets(selectedSideLeft, changed)
+                        }) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down") }
+                        IconButton(onClick = {
+                            viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.filterNot { it.id == widget.id })
+                        }) { Icon(Icons.Rounded.Close, contentDescription = "Remove widget") }
                     }
                 }
                 FilledTonalButton(
                     onClick = { showSweWidgetPicker = true },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null)
                     Text("Add widget", modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }
+
         if (showSweWidgetPicker) {
-            AlertDialog(
-                onDismissRequest = { showSweWidgetPicker = false },
-                title = { Text("Add smart widget") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SweWidgetType.entries.forEach { type ->
-                            TextButton(
-                                onClick = {
-                                    viewModel.addSweWidget(selectedSideLeft, type)
-                                    showSweWidgetPicker = false
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(type.title, modifier = Modifier.fillMaxWidth())
+            ModalBottomSheet(onDismissRequest = { showSweWidgetPicker = false }) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Add a widget", style = MaterialTheme.typography.titleLarge)
+                    Text("Each addition creates a separate widget instance.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SweWidgetType.entries.forEach { type ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                viewModel.addSweWidget(selectedSideLeft, type)
+                                showSweWidgetPicker = false
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(type.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showSweWidgetPicker = false }) { Text("Close") }
-                },
-            )
+                }
+            }
+        }
+
+        editingSweWidget?.let { editing ->
+            ModalBottomSheet(onDismissRequest = { editingSweWidget = null }) {
+                val updateWidget: (com.vikram.expressiveisland.swe.SweWidget) -> Unit = { changed ->
+                    viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.map { if (it.id == changed.id) changed else it })
+                    editingSweWidget = changed
+                }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(editing.type.title, style = MaterialTheme.typography.titleLarge)
+                    Text("Widget ID · ${editing.id.take(8)}", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    when (editing) {
+                        is com.vikram.expressiveisland.swe.SweSimpleWidget -> when (editing.type) {
+                            SweWidgetType.BATTERY -> {
+                                Text("Battery appearance", style = MaterialTheme.typography.titleSmall)
+                                PillBatteryStyle.entries.chunked(2).forEach { row ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        row.forEach { style ->
+                                            FilterChip(selected = editing.batteryStyle == style,
+                                                onClick = { updateWidget(editing.copy(batteryStyle = style)) },
+                                                label = { Text(when (style) {
+                                                    PillBatteryStyle.PERCENTAGE -> "Percentage"
+                                                    PillBatteryStyle.ICON_WITH_PERCENTAGE -> "Icon + %"
+                                                    PillBatteryStyle.VERTICAL -> "Vertical"
+                                                    PillBatteryStyle.HORIZONTAL_FILL -> "Horizontal fill"
+                                                }) })
+                                        }
+                                    }
+                                }
+                            }
+                            SweWidgetType.NETWORK_SPEED -> {
+                                Text("Speed unit", style = MaterialTheme.typography.titleSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NetworkSpeedFormat.entries.forEach { format ->
+                                        FilterChip(selected = editing.speedFormat == format,
+                                            onClick = { updateWidget(editing.copy(speedFormat = format)) },
+                                            label = { Text(when (format) {
+                                                NetworkSpeedFormat.AUTO -> "Auto"
+                                                NetworkSpeedFormat.KBPS -> "KB/s"
+                                                NetworkSpeedFormat.MBPS -> "MB/s"
+                                            }) })
+                                    }
+                                }
+                            }
+                            SweWidgetType.CLOCK -> {
+                                Text("Time format", style = MaterialTheme.typography.titleSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    PillClockFormat.entries.forEach { format ->
+                                        FilterChip(selected = editing.clockFormat == format,
+                                            onClick = { updateWidget(editing.copy(clockFormat = format)) },
+                                            label = { Text(if (format == PillClockFormat.HOUR_12) "12-hour" else "24-hour") })
+                                    }
+                                }
+                                SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Show AM / PM",
+                                    description = "Display the meridiem marker in 12-hour mode",
+                                    checked = editing.showAmPm,
+                                    onCheckedChange = { updateWidget(editing.copy(showAmPm = it)) })
+                            }
+                            SweWidgetType.DATE -> {
+                                Text("Date style", style = MaterialTheme.typography.titleSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("FULL", "PARTIAL").forEach { style ->
+                                        FilterChip(selected = editing.dateStyle == style,
+                                            onClick = { updateWidget(editing.copy(dateStyle = style)) },
+                                            label = { Text(if (style == "FULL") "Full date" else "Partial date") })
+                                    }
+                                }
+                            }
+                            else -> Text("No additional settings for this widget.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        is com.vikram.expressiveisland.swe.SweCustomText -> {
+                            var customText by remember(editing.id) { mutableStateOf(editing.text) }
+                            OutlinedTextField(value = customText, onValueChange = {
+                                customText = it.take(64)
+                                updateWidget(editing.copy(text = customText))
+                            }, label = { Text("Text") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Bold text",
+                                description = "Use a stronger text weight", checked = editing.bold,
+                                onCheckedChange = { updateWidget(editing.copy(bold = it)) })
+                        }
+                        is com.vikram.expressiveisland.swe.SweSpacer -> {
+                            SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Flexible spacer",
+                                description = "Consume the remaining available space",
+                                checked = editing.flexible,
+                                onCheckedChange = { updateWidget(editing.copy(flexible = it)) })
+                            if (!editing.flexible) {
+                                Text("Width · ${editing.width} dp", style = MaterialTheme.typography.titleSmall)
+                                Slider(value = editing.width.toFloat(), onValueChange = {
+                                    updateWidget(editing.copy(width = it.toInt()))
+                                }, valueRange = 0f..100f)
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         SettingsToggleCard(
             shape = RoundedCornerShape(24.dp),
             title = "Invisible Persistent Pill",
-            description = "Hide the pill visually while keeping its touch area and actions active.",
+            description = "Make the pill background transparent while keeping its touch area, gestures and actions active.",
             checked = !behaviour.showsWhenEmpty,
             onCheckedChange = { invisible -> viewModel.setShowsWhenEmpty(!invisible) },
         )
