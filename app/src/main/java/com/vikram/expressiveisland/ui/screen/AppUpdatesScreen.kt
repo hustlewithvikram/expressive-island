@@ -281,6 +281,16 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         }
     }
 
+    val latestIsInstalledBuild = latest?.let { info ->
+        isSameBuild(info, installedRunId, installedCommit) &&
+            (isDebug || compareVersions(info.version, installedVersion) <= 0)
+    } == true
+    val latestBranch = latest?.branch?.takeIf { it.isNotBlank() }
+        ?: if (latestIsInstalledBuild) installedBranch else if (checking) "Checking…" else "—"
+    val latestBuildNumber = latest?.runNumber?.takeIf { it.isNotBlank() && it != "Release" }
+        ?: if (latestIsInstalledBuild) installedRunNumber else "—"
+    val latestCommit = latest?.commit?.takeIf { it.isNotBlank() }
+        ?: if (latestIsInstalledBuild) installedCommit else ""
     val latestDiffersFromInstalled = latest?.let { info ->
         if (isDebug) !isSameBuild(info, installedRunId, installedCommit)
         else compareVersions(info.version, installedVersion) > 0
@@ -359,7 +369,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                     BuildSummaryCard("Installed", installedBranch, installedRunNumber, installedCommit, Modifier.weight(1f))
-                    BuildSummaryCard("Latest", latest?.branch ?: if (checking) "Checking…" else "—", latest?.runNumber ?: "—", latest?.commit ?: "", Modifier.weight(1f))
+                    BuildSummaryCard("Latest", latestBranch, latestBuildNumber, latestCommit, Modifier.weight(1f))
                 }
             }
         }
