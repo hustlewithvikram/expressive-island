@@ -18,7 +18,7 @@ enum class SweWidgetType(val title: String) {
     BATTERY("Battery"), SOUND_MODE("Sound mode"), WIFI("Wi-Fi"),
     MOBILE_NETWORK("Mobile network"), NETWORK_SPEED("Network speed"),
     CLOCK("Clock"), DATE("Date"), WEEKDAY("Weekday"),
-    CHARGING("Charging status"), NETWORK_TYPE("Network type"), STORAGE("Device storage"), MEMORY("Memory usage"),
+    CHARGING("Charging status"), NETWORK_TYPE("Network type"), STORAGE("Device storage"), MEMORY("Memory usage"), ICON("Icon"),
     CUSTOM_TEXT("Custom text"), SPACER("Spacer");
     companion object { fun fromTag(tag: String) = entries.firstOrNull { it.name == tag } }
 }
@@ -53,13 +53,13 @@ data class SweSimpleWidget(
     val textSizeSp: Int = 10,
     val bold: Boolean = true,
     val showIcon: Boolean = true,
-    val compact: Boolean = false,
+    val compact: Boolean = false,\n    val iconName: String = "star",
 ) : SweWidget {
     override fun toJson() = JSONObject().put("id", id).put("type", type.name)
         .put("batteryStyle", batteryStyle.name).put("animateIcon", animateIcon)
         .put("speedFormat", speedFormat.name).put("clockFormat", clockFormat.name)
         .put("showAmPm", showAmPm).put("dateStyle", dateStyle)
-        .put("textSizeSp", textSizeSp).put("bold", bold).put("showIcon", showIcon).put("compact", compact)
+        .put("textSizeSp", textSizeSp).put("bold", bold).put("showIcon", showIcon).put("compact", compact).put("iconName", iconName)
     override fun isVisible(data: SweData): Boolean = when (type) {
         SweWidgetType.BATTERY -> data.batteryPercent != null
         SweWidgetType.WIFI -> data.wifiEnabled
