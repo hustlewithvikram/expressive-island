@@ -144,7 +144,7 @@ jobs:
               # Keep the reviewed debug-release JSON entry already committed before merging.
           else:
               entries.insert(0, entry)
-          changelog_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          changelog_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
           gradle_path = Path("app/build.gradle.kts")
           gradle = gradle_path.read_text(encoding="utf-8")
