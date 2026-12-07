@@ -301,13 +301,13 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
     val newerDownloaded = apk != null && latestDiffersFromDownloaded && latestDiffersFromInstalled
     val statusContainer = when {
         error?.startsWith("You are already running") == true || error?.startsWith("The latest update is downloaded") == true -> MaterialTheme.colorScheme.primaryContainer
-        error?.startsWith("A newer build") == true -> MaterialTheme.colorScheme.tertiaryContainer
+        error?.startsWith("A newer build") == true || latestDiffersFromInstalled -> MaterialTheme.colorScheme.tertiaryContainer
         error != null && !error!!.startsWith("No APK is attached") -> MaterialTheme.colorScheme.errorContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val statusInk = when {
         error?.startsWith("You are already running") == true || error?.startsWith("The latest update is downloaded") == true -> MaterialTheme.colorScheme.onPrimaryContainer
-        error?.startsWith("A newer build") == true -> MaterialTheme.colorScheme.onTertiaryContainer
+        error?.startsWith("A newer build") == true || latestDiffersFromInstalled -> MaterialTheme.colorScheme.onTertiaryContainer
         error != null && !error!!.startsWith("No APK is attached") -> MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -384,7 +384,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                     Icon(
                         when {
                             error?.startsWith("You are already running") == true || error?.startsWith("The latest update is downloaded") == true -> Icons.Rounded.CheckCircle
-                            error?.startsWith("A newer build") == true -> Icons.Rounded.SystemUpdate
+                            error?.startsWith("A newer build") == true || latestDiffersFromInstalled -> Icons.Rounded.SystemUpdate
                             error != null && !error!!.startsWith("No APK is attached") -> Icons.Rounded.ErrorOutline
                             checking -> Icons.Rounded.Sync
                             else -> Icons.Rounded.Info
@@ -402,9 +402,9 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                             downloading -> "Update downloading"
                             error?.startsWith("You are already running") == true -> "Already on latest version"
                             error?.startsWith("The latest update is downloaded") == true -> "Ready to install"
-                            error?.startsWith("A newer build") == true -> "Update available"
+                            error?.startsWith("A newer build") == true || latestDiffersFromInstalled -> "Update available"
                             error != null -> "Update status"
-                            latest != null -> "Latest build found"
+                            latest != null -> "Latest release checked"
                             else -> "Check for updates"
                         },
                         style = MaterialTheme.typography.titleMedium,
