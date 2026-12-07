@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.AutoMirrored\nimport androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
@@ -130,8 +129,6 @@ internal fun ShowsWhenEmptyScreen(
     val context = LocalContext.current
     val behaviour by viewModel.behaviour.collectAsStateWithLifecycle()
     var selectedSideLeft by remember { mutableStateOf(true) }
-    val selectedWidget = if (selectedSideLeft) behaviour.persistentPillLeftWidget else behaviour.persistentPillRightWidget
-    val showIcon = selectedWidget == PillWidgetType.ICON || selectedWidget == PillWidgetType.ANIMATED_ICON
     val source = behaviour.showsWhenEmptyIcon
     val containerColor = behaviour.showsWhenEmptyIconColor
     val clickAction = behaviour.showsWhenEmptyClickAction
@@ -262,7 +259,7 @@ internal fun ShowsWhenEmptyScreen(
                         ) {
                             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(type.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                                Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = null)
                             }
                         }
                     }
