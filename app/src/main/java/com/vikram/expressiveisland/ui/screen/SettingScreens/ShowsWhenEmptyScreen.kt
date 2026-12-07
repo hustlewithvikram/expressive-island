@@ -304,7 +304,8 @@ internal fun ShowsWhenEmptyScreen(
                     Text("Widget ID · ${editing.id.take(8)}", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     when (editing) {
-                        is com.vikram.expressiveisland.swe.SweSimpleWidget -> when (editing.type) {
+                        is com.vikram.expressiveisland.swe.SweSimpleWidget -> {
+                            when (editing.type) {
                             SweWidgetType.BATTERY -> {
                                 Text("Battery appearance", style = MaterialTheme.typography.titleSmall)
                                 SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Animate battery indicator",
@@ -363,7 +364,21 @@ internal fun ShowsWhenEmptyScreen(
                                     }
                                 }
                             }
-                            else -> Text("No additional settings for this widget.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            else -> Unit
+                            }
+                            Text("Widget appearance", style = MaterialTheme.typography.titleSmall)
+                            Text("Text size · ${editing.textSizeSp} sp", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = editing.textSizeSp.toFloat(), onValueChange = {
+                                updateWidget(editing.copy(textSizeSp = it.toInt()))
+                            }, valueRange = 8f..16f, steps = 7)
+                            SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Bold text",
+                                description = "Use a stronger weight for this widget",
+                                checked = editing.bold,
+                                onCheckedChange = { updateWidget(editing.copy(bold = it)) })
+                            SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Compact display",
+                                description = "Prefer shorter labels to save space",
+                                checked = editing.compact,
+                                onCheckedChange = { updateWidget(editing.copy(compact = it)) })
                         }
                         is com.vikram.expressiveisland.swe.SweCustomText -> {
                             var customText by remember(editing.id) { mutableStateOf(editing.text) }
