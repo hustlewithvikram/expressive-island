@@ -91,6 +91,7 @@ import com.vikram.expressiveisland.overlay.MaterialIconCatalog
 import com.vikram.expressiveisland.overlay.loadImageBitmapOrNull
 import com.vikram.expressiveisland.overlay.resolve
 import com.vikram.expressiveisland.ui.AppViewModel
+import com.vikram.expressiveisland.swe.SweWidgetType
 import com.vikram.expressiveisland.ui.components.ExpressiveSegmentedRow
 import com.vikram.expressiveisland.ui.screen.AppIcon
 import com.vikram.expressiveisland.ui.screen.IconChooserSheet
@@ -312,6 +313,103 @@ internal fun ShowsWhenEmptyScreen(
                     }
                 }
             }
+        }
+
+        // Smart Widget Engine: independent ordered widget lists for both sides of the resting pill.
+        val sweSettings by viewModel.emptyPillInfo.collectAsStateWithLifecycle()
+        val activeSweWidgets = if (selectedSideLeft) sweSettings.left else sweSettings.right
+        var showSweWidgetPicker by remember { mutableStateOf(false) }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Smart widgets", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Add multiple items to this side of the resting pill. Drag-free controls let you reorder or remove each item.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (activeSweWidgets.isEmpty()) {
+                    Text("No smart widgets added", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                activeSweWidgets.forEachIndexed { index, widget ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(widget.type.title, style = MaterialTheme.typography.titleSmall)
+                            if (widget is com.vikram.expressiveisland.swe.SweCustomText) {
+                                Text(widget.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (widget is com.vikram.expressiveisland.swe.SweSpacer) {
+                                Text(if (widget.flexible) "Flexible space" else "${widget.width} dp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        TextButton(
+                            enabled = index > 0,
+                            onClick = {
+                                val changed = activeSweWidgets.toMutableList()
+                                val item = changed.removeAt(index)
+                                changed.add(index - 1, item)
+                                viewModel.updateSweWidgets(selectedSideLeft, changed)
+                            },
+                        ) { Text("↑") }
+                        TextButton(
+                            enabled = index < activeSweWidgets.lastIndex,
+                            onClick = {
+                                val changed = activeSweWidgets.toMutableList()
+                                val item = changed.removeAt(index)
+                                changed.add(index + 1, item)
+                                viewModel.updateSweWidgets(selectedSideLeft, changed)
+                            },
+                        ) { Text("↓") }
+                        TextButton(
+                            onClick = {
+                                viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.filterNot { it.id == widget.id })
+                            },
+                        ) { Text("Remove") }
+                    }
+                }
+                FilledTonalButton(
+                    onClick = { showSweWidgetPicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Text("Add widget", modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+        }
+        if (showSweWidgetPicker) {
+            AlertDialog(
+                onDismissRequest = { showSweWidgetPicker = false },
+                title = { Text("Add smart widget") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SweWidgetType.entries.forEach { type ->
+                            TextButton(
+                                onClick = {
+                                    viewModel.addSweWidget(selectedSideLeft, type)
+                                    showSweWidgetPicker = false
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(type.title, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSweWidgetPicker = false }) { Text("Close") }
+                },
+            )
         }
 
         SettingsToggleCard(
