@@ -872,5 +872,6 @@ private fun fetchUpdate(debug:Boolean): UpdateInfo {
         ?: json.optString("target_commitish").takeIf { it.matches(Regex("[0-9a-fA-F]{7,40}")) }).orEmpty()
     val branch=if (!debug) "main" else (Regex("(?i)Branch:?\\*{0,2}\\s*`?([\\w./-]+)").find(notes)?.groupValues?.get(1) ?: "dev")
     val resolvedRunNumber = runNumber.ifBlank { if (debug) "—" else "Release" }
-    return UpdateInfo(json.optString("tag_name").removePrefix("v").ifBlank{"Unknown"},notes,resolvedRunNumber,run,commit,branch,apkUrl,if(debug)"Development" else "Production")
+    val displayVersion = if (debug) "Build #${resolvedRunNumber}" else json.optString("tag_name").removePrefix("v").ifBlank{"Unknown"}
+    return UpdateInfo(displayVersion,notes,resolvedRunNumber,run,commit,branch,apkUrl,if(debug)"Development" else "Production")
 }
