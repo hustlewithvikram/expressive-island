@@ -147,6 +147,7 @@ private fun RowScope.SwePillWidget(
     widget: SweWidget, heightDp: Int, battery: Int, speedBytes: Double, now: Long, context: Context,
 ) {
     val color = LocalContentColor.current
+    val simple = widget as? SweSimpleWidget
     val fontSize = (simple?.textSizeSp ?: 10).sp
     val fontWeight = if (simple?.bold != false) FontWeight.SemiBold else FontWeight.Normal
     val pulse = rememberInfiniteTransition(label = "swe-widget-${widget.id}")
