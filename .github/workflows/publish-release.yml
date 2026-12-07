@@ -68,9 +68,11 @@ jobs:
               if not re.fullmatch(r"\d+\.\d+\.\d+", v) or v in seen:
                   raise SystemExit(f"Invalid or duplicate changelog version: {v}")
               seen.add(v)
+              # Historical entries may predate newer optional categories.
+              # Require the original fields and validate improvements when present.
               if not isinstance(entry.get("description"), str) or any(
-                  not isinstance(entry.get(k), list) for k in ("features", "bugfixes", "improvements")
-              ):
+                  not isinstance(entry.get(k), list) for k in ("features", "bugfixes")
+              ) or ("improvements" in entry and not isinstance(entry["improvements"], list)):
                   raise SystemExit(f"Invalid changelog schema for {v}.")
           if changelog[0]["version"] == version:
               if len(changelog) < 2 or changelog[1]["version"] != base_tag.removeprefix("v"):
