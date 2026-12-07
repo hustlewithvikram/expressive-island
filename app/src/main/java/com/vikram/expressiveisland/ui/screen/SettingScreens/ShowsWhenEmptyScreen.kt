@@ -259,7 +259,6 @@ internal fun ShowsWhenEmptyScreen(
                             Box(Modifier.fillMaxWidth().clip(cardShape)) {
                                 Row(
                                     Modifier.matchParentSize().background(MaterialTheme.colorScheme.errorContainer)
-                                        .border(1.dp, MaterialTheme.colorScheme.error, cardShape)
                                         .padding(end = 18.dp),
                                     horizontalArrangement = Arrangement.End,
                                     verticalAlignment = Alignment.CenterVertically,
@@ -365,7 +364,7 @@ internal fun ShowsWhenEmptyScreen(
                         gridItems(SweWidgetType.entries.toList(), key = { it.name }) { type ->
                             Surface(modifier = Modifier.fillMaxWidth().clickable {
                                 viewModel.addSweWidget(selectedSideLeft, type); showSweWidgetPicker = false
-                            }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         Icon(Icons.Rounded.Add, contentDescription = "Add ${type.title}", tint = MaterialTheme.colorScheme.primary)
