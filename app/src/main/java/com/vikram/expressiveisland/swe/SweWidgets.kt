@@ -35,6 +35,10 @@ object SweWidgets {
                         clockFormat = enumValue(PillClockFormat::class.java, "clockFormat", PillClockFormat.HOUR_24),
                         showAmPm = obj.optBoolean("showAmPm", true),
                         dateStyle = obj.optString("dateStyle", "FULL").takeIf { it in setOf("FULL", "PARTIAL") } ?: "FULL",
+                        textSizeSp = obj.optInt("textSizeSp", 10).coerceIn(8, 16),
+                        bold = obj.optBoolean("bold", true),
+                        showIcon = obj.optBoolean("showIcon", true),
+                        compact = obj.optBoolean("compact", false),
                     )
                 }
             }
