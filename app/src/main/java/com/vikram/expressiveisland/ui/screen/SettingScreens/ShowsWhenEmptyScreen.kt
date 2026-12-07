@@ -9,6 +9,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,8 +40,6 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,6 +62,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -196,10 +199,42 @@ internal fun ShowsWhenEmptyScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainer)
                             .clickable { editingSweWidget = widget }
-                            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        var dragOffset by remember(widget.id) { mutableFloatStateOf(0f) }
+                        val density = LocalDensity.current
+                        Text(
+                            text = "||",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 10.dp)
+                                .pointerInput(widget.id, activeSweWidgets) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { dragOffset = 0f },
+                                        onDragEnd = {
+                                            val rowHeightPx = with(density) { 64.dp.toPx() }
+                                            val delta = (dragOffset / rowHeightPx).toInt()
+                                            val target = (index + delta).coerceIn(0, activeSweWidgets.lastIndex)
+                                            if (target != index) {
+                                                val reordered = activeSweWidgets.toMutableList()
+                                                val moving = reordered.removeAt(index)
+                                                reordered.add(target, moving)
+                                                viewModel.updateSweWidgets(selectedSideLeft, reordered)
+                                            }
+                                            dragOffset = 0f
+                                        },
+                                        onDragCancel = { dragOffset = 0f },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            dragOffset += amount.y
+                                        },
+                                    )
+                                },
+                        )
                         Column(Modifier.weight(1f)) {
                             Text(widget.type.title, style = MaterialTheme.typography.titleSmall)
                             val detail = when (widget) {
@@ -215,18 +250,6 @@ internal fun ShowsWhenEmptyScreen(
                             }
                             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(enabled = index > 0, onClick = {
-                            val changed = activeSweWidgets.toMutableList()
-                            val item = changed.removeAt(index)
-                            changed.add(index - 1, item)
-                            viewModel.updateSweWidgets(selectedSideLeft, changed)
-                        }) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up") }
-                        IconButton(enabled = index < activeSweWidgets.lastIndex, onClick = {
-                            val changed = activeSweWidgets.toMutableList()
-                            val item = changed.removeAt(index)
-                            changed.add(index + 1, item)
-                            viewModel.updateSweWidgets(selectedSideLeft, changed)
-                        }) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down") }
                         IconButton(onClick = {
                             viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.filterNot { it.id == widget.id })
                         }) { Icon(Icons.Rounded.Close, contentDescription = "Remove widget") }
