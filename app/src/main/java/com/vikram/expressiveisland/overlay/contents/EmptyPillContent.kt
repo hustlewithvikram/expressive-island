@@ -158,7 +158,7 @@ private fun SwePillWidget(
 ) {
     val color = LocalContentColor.current
     when (widget) {
-        is SweSpacer -> if (widget.flexible) Spacer(Modifier.width(0.dp).weight(1f)) else Spacer(Modifier.width(widget.width.dp))
+        is SweSpacer -> if (widget.flexible) Spacer(Modifier.width(24.dp)) else Spacer(Modifier.width(widget.width.dp))
         is SweCustomText -> Text(widget.text, color = color, fontSize = widget.sizeSp.sp,
             fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
         is SweSimpleWidget -> when (widget.type) {
