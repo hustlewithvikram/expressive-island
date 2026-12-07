@@ -53,7 +53,8 @@ data class SweSimpleWidget(
     val textSizeSp: Int = 10,
     val bold: Boolean = true,
     val showIcon: Boolean = true,
-    val compact: Boolean = false,\n    val iconName: String = "star",
+    val compact: Boolean = false,
+    val iconName: String = "star",
 ) : SweWidget {
     override fun toJson() = JSONObject().put("id", id).put("type", type.name)
         .put("batteryStyle", batteryStyle.name).put("animateIcon", animateIcon)
