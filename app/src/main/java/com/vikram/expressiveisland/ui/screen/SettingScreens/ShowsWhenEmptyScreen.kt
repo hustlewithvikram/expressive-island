@@ -306,6 +306,23 @@ internal fun ShowsWhenEmptyScreen(
                     when (editing) {
                         is com.vikram.expressiveisland.swe.SweSimpleWidget -> {
                             when (editing.type) {
+                            SweWidgetType.ICON -> {
+                                Text("Choose icon", style = MaterialTheme.typography.titleSmall)
+                                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    MaterialIconCatalog.options.chunked(4).forEach { options ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            options.forEach { option ->
+                                                FilterChip(
+                                                    selected = editing.iconName == option.key,
+                                                    onClick = { updateWidget(editing.copy(iconName = option.key)) },
+                                                    label = { Text(option.key.replace('_', ' ')) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             SweWidgetType.BATTERY -> {
                                 Text("Battery appearance", style = MaterialTheme.typography.titleSmall)
                                 SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Animate battery indicator",
