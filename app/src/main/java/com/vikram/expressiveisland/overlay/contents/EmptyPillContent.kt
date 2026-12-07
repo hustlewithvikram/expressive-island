@@ -6,6 +6,11 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.StatFs
+import android.os.Environment
+import android.app.ActivityManager
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -142,6 +147,8 @@ private fun RowScope.SwePillWidget(
     widget: SweWidget, heightDp: Int, battery: Int, speedBytes: Double, now: Long, context: Context,
 ) {
     val color = LocalContentColor.current
+    val fontSize = (simple?.textSizeSp ?: 10).sp
+    val fontWeight = if (simple?.bold != false) FontWeight.SemiBold else FontWeight.Normal
     val pulse = rememberInfiniteTransition(label = "swe-widget-${widget.id}")
     val pulseScale by pulse.animateFloat(0.9f, 1.08f,
         animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "swe-widget-pulse-${widget.id}")
@@ -194,7 +201,41 @@ private fun RowScope.SwePillWidget(
                     color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             SweWidgetType.WEEKDAY -> Text(SimpleDateFormat("EEE", Locale.getDefault()).format(Date(now)),
-                color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
+            SweWidgetType.CHARGING -> {
+                val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+                Text(if (charging) "Charging" else "On battery", color = color, fontSize = fontSize,
+                    fontWeight = fontWeight, maxLines = 1)
+            }
+            SweWidgetType.NETWORK_TYPE -> {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+                val network = when {
+                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
+                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile"
+                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
+                    else -> "Offline"
+                }
+                Text(network, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
+            }
+            SweWidgetType.STORAGE -> {
+                val stat = StatFs(Environment.getDataDirectory().path)
+                val used = stat.totalBytes - stat.availableBytes
+                val percent = if (stat.totalBytes > 0) (used * 100 / stat.totalBytes).toInt() else 0
+                Text(if (widget.compact) "$percent%" else "Storage $percent%", color = color,
+                    fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
+            }
+            SweWidgetType.MEMORY -> {
+                val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val info = ActivityManager.MemoryInfo()
+                manager.getMemoryInfo(info)
+                val used = info.totalMem - info.availMem
+                val percent = if (info.totalMem > 0) (used * 100 / info.totalMem).toInt() else 0
+                Text(if (widget.compact) "$percent%" else "RAM $percent%", color = color,
+                    fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
+            }
             else -> Unit
         }
     }
