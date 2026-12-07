@@ -50,6 +50,7 @@ import com.vikram.expressiveisland.core.BatteryBus
 import com.vikram.expressiveisland.core.BatteryState
 import com.vikram.expressiveisland.core.HeadphonesBus
 import com.vikram.expressiveisland.core.HeadphonesState
+import com.vikram.expressiveisland.core.TorchStateBus
 import kotlin.math.roundToInt
 
 /**
@@ -100,8 +101,42 @@ class SystemEventMonitor(private val context: Context) {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
             synchronized(activeTorchCameras) {
                 if (enabled) activeTorchCameras.add(cameraId) else activeTorchCameras.remove(cameraId)
-                updateFlashlightState(activeTorchCameras.isNotEmpty())
+                val active = activeTorchCameras.isNotEmpty()
+                val selectedId = activeTorchCameras.firstOrNull() ?: cameraId
+                val characteristics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching { cameraManager?.getCameraCharacteristics(selectedId) }.getOrNull()
+                } else null
+                val max = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    characteristics?.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+                } else 1
+                val previousTorchState = TorchStateBus.state.value
+                val defaultStrength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    characteristics?.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL) ?: 1
+                } else 1
+                // Android resets hardware strength to its default when switched off. Keep the
+                // user's last chosen level in memory so the island can restore it next time.
+                val strength = if (active && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching { cameraManager?.getTorchStrengthLevel(selectedId) ?: defaultStrength }.getOrDefault(defaultStrength)
+                } else if (previousTorchState.cameraId == selectedId) {
+                    previousTorchState.strengthLevel
+                } else defaultStrength
+                TorchStateBus.updateDetails(selectedId, active, strength, max)
+                updateFlashlightState(active)
             }
+        }
+
+        @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        override fun onTorchStrengthLevelChanged(cameraId: String, newTorchStrengthLevel: Int) {
+            val max = runCatching {
+                cameraManager?.getCameraCharacteristics(cameraId)
+                    ?.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+            }.getOrDefault(1)
+            TorchStateBus.updateDetails(
+                cameraId,
+                activeTorchCameras.contains(cameraId),
+                newTorchStrengthLevel,
+                max,
+            )
         }
     }
     private val autoRotateObserver = object : ContentObserver(mainHandler) {
@@ -686,6 +721,7 @@ class SystemEventMonitor(private val context: Context) {
         refreshUsbConnection()
         deviceWasLocked = keyguardManager?.isKeyguardLocked == true
         synchronized(activeTorchCameras) { activeTorchCameras.clear() }
+        TorchStateBus.update(false)
 
         lastRingerMode = audioManager?.ringerMode
             ?: AudioManager.RINGER_MODE_NORMAL

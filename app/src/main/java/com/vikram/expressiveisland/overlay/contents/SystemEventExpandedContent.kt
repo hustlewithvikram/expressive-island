@@ -1,6 +1,11 @@
 package com.vikram.expressiveisland.overlay.contents
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,10 +22,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,8 +40,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vikram.expressiveisland.core.SystemEventType
+import com.vikram.expressiveisland.core.TorchStateBus
+import com.vikram.expressiveisland.core.CenterShortcutExecutor
 
 private val SystemEventNotchSafeSpace = 36.dp
 
@@ -45,6 +62,24 @@ fun SystemEventExpandedContent(
     val colors = MaterialTheme.colorScheme
     val title = stringResource(type.labelRes)
     val presentation = systemEventPresentation(type, deviceName)
+    val isTorchEvent = type == SystemEventType.FLASHLIGHT_ENABLED || type == SystemEventType.FLASHLIGHT_DISABLED
+    val torchState by TorchStateBus.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Torch controls must be the first thing users see. The generic system-event layout
+    // reserves space for the notch and several metadata rows, which can push controls
+    // below the visible viewport on shorter expanded islands.
+    if (isTorchEvent) {
+        TorchExpandedControls(
+            isOn = torchState.isOn,
+            strengthLevel = torchState.strengthLevel,
+            maxStrengthLevel = torchState.maxStrengthLevel,
+            onToggle = { CenterShortcutExecutor.setTorchEnabled(context, it) },
+            onStrengthChange = { CenterShortcutExecutor.setTorchStrength(context, it) },
+        )
+        return
+    }
+
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -147,6 +182,7 @@ fun SystemEventExpandedContent(
                             )
                         }
                     }
+
 
                     if (!compact) {
                         Text(
@@ -305,3 +341,224 @@ private fun systemEventPresentation(
 
     return EventPresentation(status, description, detailLabel, detailValue)
 }
+
+
+@Composable
+private fun TorchExpandedControls(
+    isOn: Boolean,
+    strengthLevel: Int,
+    maxStrengthLevel: Int,
+    onToggle: (Boolean) -> Unit,
+    onStrengthChange: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val max = maxStrengthLevel.coerceAtLeast(1)
+    var sliderValue by remember(max) {
+        mutableFloatStateOf(strengthLevel.toFloat().coerceIn(1f, max.toFloat()))
+    }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(strengthLevel) {
+        if (!dragging) sliderValue = strengthLevel.toFloat().coerceIn(1f, max.toFloat())
+    }
+    val percent = if (max > 1) {
+        (((sliderValue - 1f) / (max - 1f)) * 100f).roundToInt().coerceIn(0, 100)
+    } else 100
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .padding(horizontal = 18.dp)
+            .padding(top = 38.dp, bottom = 2.dp),
+        // Keep the notch-safe top inset fixed; don't vertically center the controls and
+        // accidentally create another oversized gap above them.
+        verticalArrangement = Arrangement.Top,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (isOn) SystemEventType.FLASHLIGHT_ENABLED.defaultIcon
+                    else SystemEventType.FLASHLIGHT_DISABLED.defaultIcon,
+                contentDescription = null,
+                tint = if (isOn) colors.primary else colors.onSurfaceVariant,
+                modifier = Modifier.size(25.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    "Torch",
+                    color = colors.onSurface,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    if (isOn) "On" else "Off",
+                    color = colors.onSurfaceVariant,
+                    fontSize = 11.sp,
+                )
+            }
+            Switch(checked = isOn, onCheckedChange = onToggle)
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Intensity",
+                color = colors.onSurface,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (max > 1) "$percent%" else "Fixed level",
+                color = colors.primary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        Spacer(Modifier.height(2.dp))
+
+        TorchIntensitySlider(
+            value = sliderValue,
+            valueRange = 1f..max.toFloat(),
+            enabled = isOn && max > 1,
+            onValueChange = {
+                dragging = true
+                sliderValue = it
+            },
+            onValueChangeFinished = {
+                dragging = false
+                if (max > 1) onStrengthChange(sliderValue.roundToInt().coerceIn(1, max))
+            },
+        )
+
+
+    }
+}
+
+/**
+ * A tactile, tick-based intensity control. The tick marks grow around the selected position and
+ * taper toward both ends, with a raised centre marker inspired by the iPhone timer wheel.
+ */
+@Composable
+private fun TorchIntensitySlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val latestValueChange by rememberUpdatedState(onValueChange)
+    val latestFinished by rememberUpdatedState(onValueChangeFinished)
+    val fraction = if (valueRange.endInclusive > valueRange.start) {
+        ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+    } else 0f
+
+    val interactionModifier = Modifier
+        .pointerInput(valueRange, enabled) {
+            if (!enabled) return@pointerInput
+            var lastTick = value.roundToInt()
+            fun updateAt(x: Float) {
+                val nextFraction = (x / size.width.toFloat()).coerceIn(0f, 1f)
+                val next = valueRange.start + nextFraction * (valueRange.endInclusive - valueRange.start)
+                val tick = next.roundToInt()
+                if (tick != lastTick) {
+                    haptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                    )
+                    lastTick = tick
+                }
+                latestValueChange(next)
+            }
+            detectTapGestures(
+                onTap = {
+                    updateAt(it.x)
+                    latestFinished()
+                },
+            )
+        }
+        .pointerInput(valueRange, enabled) {
+            if (!enabled) return@pointerInput
+            var lastTick = value.roundToInt()
+            detectDragGestures(
+                onDragStart = { point ->
+                    val nextFraction = (point.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    val next = valueRange.start + nextFraction * (valueRange.endInclusive - valueRange.start)
+                    latestValueChange(next)
+                    lastTick = next.roundToInt()
+                },
+                onDragEnd = { latestFinished() },
+                onDragCancel = { latestFinished() },
+            ) { change, _ ->
+                change.consume()
+                val nextFraction = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                val next = valueRange.start + nextFraction * (valueRange.endInclusive - valueRange.start)
+                val tick = next.roundToInt()
+                if (tick != lastTick) {
+                    haptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                    )
+                    lastTick = tick
+                }
+                latestValueChange(next)
+            }
+        }
+
+    androidx.compose.foundation.Canvas(
+        modifier = Modifier.fillMaxWidth().height(54.dp).then(interactionModifier),
+    ) {
+        val centerY = size.height / 2f
+        val trackStart = 4.dp.toPx()
+        val trackEnd = size.width - trackStart
+        val trackWidth = (trackEnd - trackStart).coerceAtLeast(1f)
+        val selectedX = trackStart + trackWidth * fraction
+        val inactive = colors.outlineVariant.copy(alpha = if (enabled) 0.8f else 0.35f)
+        val active = colors.primary.copy(alpha = if (enabled) 1f else 0.4f)
+
+        drawLine(
+            color = inactive.copy(alpha = 0.45f),
+            start = androidx.compose.ui.geometry.Offset(trackStart, centerY),
+            end = androidx.compose.ui.geometry.Offset(trackEnd, centerY),
+            strokeWidth = 2.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+
+        val tickCount =  fortyOneTicks
+        for (index in 0 until tickCount) {
+            val tickFraction = index / (tickCount - 1f)
+            val x = trackStart + trackWidth * tickFraction
+            val distance = kotlin.math.abs(x - selectedX) / trackWidth
+            val emphasis = (1f - distance * 2.25f).coerceIn(0f, 1f)
+            val tickHeight = 5.dp.toPx() + 15.dp.toPx() * emphasis
+            val tickColor = if (tickFraction <= fraction) active else inactive
+            drawLine(
+                color = tickColor,
+                start = androidx.compose.ui.geometry.Offset(x, centerY - tickHeight / 2f),
+                end = androidx.compose.ui.geometry.Offset(x, centerY + tickHeight / 2f),
+                strokeWidth = if (emphasis > 0.75f) 2.dp.toPx() else 1.4.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+        }
+
+        drawRoundRect(
+            color = colors.primary,
+            topLeft = androidx.compose.ui.geometry.Offset(selectedX - 2.dp.toPx(), centerY - 15.dp.toPx()),
+            size = androidx.compose.ui.geometry.Size(4.dp.toPx(), 30.dp.toPx()),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+            alpha = if (enabled) 1f else 0.45f,
+        )
+        drawCircle(
+            color = colors.primary.copy(alpha = if (enabled) 0.14f else 0.06f),
+            radius = 13.dp.toPx(),
+            center = androidx.compose.ui.geometry.Offset(selectedX, centerY),
+        )
+    }
+}
+
+private const val fortyOneTicks = 41

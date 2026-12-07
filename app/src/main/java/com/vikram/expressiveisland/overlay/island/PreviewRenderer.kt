@@ -149,7 +149,36 @@ internal object PreviewRenderer {
                 showPhoto = phoneSettings.showPhoto,
                 showDuration = phoneSettings.showDuration,
                 showActions = phoneSettings.showActions,
-                incomingExpandedLayout = phoneSettings.expandedIncomingLayout,
+                miniShowPhoto = phoneSettings.miniShowPhoto,
+                miniShowActions = phoneSettings.miniShowActions,
+                miniShowDuration = phoneSettings.miniShowDuration,
+                defaultExpanded = when {
+                    content.detail.contains("Incoming", ignoreCase = true) -> phoneSettings.incomingDefaultCallUiExpanded
+                    content.detail.contains("Outgoing", ignoreCase = true) -> phoneSettings.outgoingDefaultCallUiExpanded
+                    else -> phoneSettings.ongoingDefaultCallUiExpanded
+                },
+                incomingDefaultExpanded = phoneSettings.incomingDefaultCallUiExpanded,
+                incomingShowPhoto = phoneSettings.incomingShowPhoto,
+                incomingShowActions = phoneSettings.incomingShowActions,
+                incomingShowDuration = phoneSettings.incomingShowDuration,
+                incomingMiniShowPhoto = phoneSettings.incomingMiniShowPhoto,
+                incomingMiniShowActions = phoneSettings.incomingMiniShowActions,
+                incomingMiniShowDuration = phoneSettings.incomingMiniShowDuration,
+                outgoingDefaultExpanded = phoneSettings.outgoingDefaultCallUiExpanded,
+                outgoingShowPhoto = phoneSettings.outgoingShowPhoto,
+                outgoingShowActions = phoneSettings.outgoingShowActions,
+                outgoingShowDuration = phoneSettings.outgoingShowDuration,
+                outgoingMiniShowPhoto = phoneSettings.outgoingMiniShowPhoto,
+                outgoingMiniShowActions = phoneSettings.outgoingMiniShowActions,
+                outgoingMiniShowDuration = phoneSettings.outgoingMiniShowDuration,
+                ongoingDefaultExpanded = phoneSettings.ongoingDefaultCallUiExpanded,
+                ongoingShowPhoto = phoneSettings.ongoingShowPhoto,
+                ongoingShowActions = phoneSettings.ongoingShowActions,
+                ongoingShowDuration = phoneSettings.ongoingShowDuration,
+                ongoingMiniShowPhoto = phoneSettings.ongoingMiniShowPhoto,
+                ongoingMiniShowActions = phoneSettings.ongoingMiniShowActions,
+                ongoingMiniShowDuration = phoneSettings.ongoingMiniShowDuration,
+                incomingExpandedLayout = true,
                 hangUpColor = phoneSettings.hangUpColor,
                 otherButtonColor = phoneSettings.otherButtonColor,
                 showButtonLabels = phoneSettings.showButtonLabels,
@@ -168,7 +197,15 @@ internal object PreviewRenderer {
                 expandedPhotoBlurRadius = phoneSettings.expandedPhotoBlurRadius,
                 previewOutgoing = content.detail.contains("Outgoing", ignoreCase = true),
                 previewOngoing = content.detail.contains("Ongoing", ignoreCase = true),
-                previewPhoto = if (phoneSettings.showPhoto || phoneSettings.expandedPhotoBackground) createPreviewContactPhoto() else null,
+                previewPhoto = if (
+                    phoneSettings.expandedPhotoBackground || when {
+                        content.detail.contains("Incoming", ignoreCase = true) ->
+                            phoneSettings.incomingShowPhoto || phoneSettings.incomingMiniShowPhoto
+                        content.detail.contains("Outgoing", ignoreCase = true) ->
+                            phoneSettings.outgoingShowPhoto || phoneSettings.outgoingMiniShowPhoto
+                        else -> phoneSettings.ongoingShowPhoto || phoneSettings.ongoingMiniShowPhoto
+                    }
+                ) createPreviewContactPhoto() else null,
             ) else null,
             timer = if (category == IslandPreviewCategory.TIMER_TILE) TimerTileOptions(
                 showActions = timerSettings.showActions,

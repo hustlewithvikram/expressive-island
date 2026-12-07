@@ -97,6 +97,7 @@ internal fun DynamicTilesScreen(
                     DynamicTile.ASSISTANT -> assistant.iconContainerColor
                     DynamicTile.MUSIC -> null
                     DynamicTile.DOWNLOAD -> download.iconContainerColor
+                    DynamicTile.TORCH -> null
                 }
 
                 val tileIcon = if (tile == DynamicTile.DOWNLOAD) {

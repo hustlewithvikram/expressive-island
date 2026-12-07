@@ -2,183 +2,306 @@ name: Publish GitHub Release
 
 on:
   workflow_dispatch:
-    inputs:
-      tag_name:
-        description: "Version tag to publish (for example 0.1.6)"
-        required: true
-        type: string
 
 permissions:
   contents: write
   actions: write
 
 concurrency:
-  group: expressive-island-publish-${{ inputs.tag_name }}
+  group: expressive-island-publish
   cancel-in-progress: false
 
 jobs:
   publish:
     name: Build and publish release
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
-      - name: Checkout
+      - name: Checkout main release source
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
-      - name: Validate version tag
+      - name: Calculate next release version and validate baseline
+        id: validate
         shell: bash
         env:
-          TAG_NAME: ${{ inputs.tag_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [[ ! "$TAG_NAME" =~ ^(v)?[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
-            echo "::error::Invalid version tag: $TAG_NAME"
+          BASE_TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
+            --json tagName,isDraft,isPrerelease,publishedAt \
+            --jq '[.[] | select(.isDraft == false and .isPrerelease == false)] | sort_by(.publishedAt) | last | .tagName')"
+          if [[ -z "$BASE_TAG" || "$BASE_TAG" == "null" ]]; then
+            echo "::error::Could not find the latest successfully published stable GitHub Release."
             exit 1
           fi
-          VERSION="${TAG_NAME#v}"
-          if ! jq -e --arg version "$VERSION" 'any(.[]; .version == $version)' app/src/main/assets/changelog.json >/dev/null; then
-            echo "::error::No matching version $VERSION found in changelog.json."
-            exit 1
-          fi
+          python3 - "$BASE_TAG" app/src/main/assets/changelog.json app/build.gradle.kts > release-version.env <<'PY'
+          import json, re, subprocess, sys
+          from pathlib import Path
 
-      - name: Trigger and wait for both signed builds
+          base_tag = sys.argv[1]
+          match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", base_tag)
+          if not match:
+              raise SystemExit(f"Latest published release tag is not stable semver: {base_tag}")
+          major, minor, patch = map(int, match.groups())
+          if patch < 9:
+              patch += 1
+          else:
+              patch = 0
+              if minor < 9:
+                  minor += 1
+              else:
+                  minor = 0
+                  major += 1
+          version = f"{major}.{minor}.{patch}"
+
+          changelog = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+          if not isinstance(changelog, list) or not changelog:
+              raise SystemExit("changelog.json must contain at least one release entry.")
+          seen = set()
+          for entry in changelog:
+              if not isinstance(entry, dict) or not isinstance(entry.get("version"), str):
+                  raise SystemExit("Invalid changelog entry.")
+              v = entry["version"]
+              if not re.fullmatch(r"\d+\.\d+\.\d+", v) or v in seen:
+                  raise SystemExit(f"Invalid or duplicate changelog version: {v}")
+              seen.add(v)
+              if not isinstance(entry.get("description"), str) or any(
+                  not isinstance(entry.get(k), list) for k in ("features", "bugfixes", "improvements")
+              ):
+                  raise SystemExit(f"Invalid changelog schema for {v}.")
+          if changelog[0]["version"] != base_tag.removeprefix("v"):
+              raise SystemExit("Newest changelog entry does not match the latest published release.")
+
+          gradle = Path(sys.argv[3]).read_text(encoding="utf-8")
+          name = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
+          code = re.search(r'versionCode\s*=\s*(\d+)', gradle)
+          if not name or name.group(1) != base_tag.removeprefix("v"):
+              raise SystemExit("Gradle versionName must match the latest published release.")
+          if not code:
+              raise SystemExit("Could not read versionCode from app/build.gradle.kts.")
+          previous = subprocess.check_output(["git", "show", f"{base_tag}:app/build.gradle.kts"], text=True)
+          previous_code = re.search(r'versionCode\s*=\s*(\d+)', previous)
+          if not previous_code or int(code.group(1)) != int(previous_code.group(1)):
+              raise SystemExit("Gradle versionCode does not match the latest published release.")
+          print(f"VERSION={version}")
+          print(f"VERSION_CODE={int(code.group(1)) + 1}")
+          print(f"BASE_TAG={base_tag}")
+          PY
+          source release-version.env
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "base_tag=$BASE_TAG" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null 2>&1; then
+            echo "::error::Git tag $VERSION already exists; refusing to overwrite it."
+            exit 1
+          fi
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::GitHub Release $VERSION already exists; refusing to overwrite it."
+            exit 1
+          fi
+          echo "tag_name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Next release: $VERSION (versionCode $VERSION_CODE; baseline: $BASE_TAG)"
+
+      - name: Generate release notes and prepare version metadata
+        id: prepare
+        shell: bash
+        env:
+          VERSION: ${{ steps.validate.outputs.version }}
+          VERSION_CODE: ${{ steps.validate.outputs.version_code }}
+          BASE_TAG: ${{ steps.validate.outputs.base_tag }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/generate-changelog.py \
+            --version "$VERSION" \
+            --base-tag "$BASE_TAG" \
+            --output release-notes.md \
+            --json-output changelog-entry.json
+
+          python3 - "$VERSION" "$VERSION_CODE" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+
+          version, version_code = sys.argv[1], int(sys.argv[2])
+          changelog_path = Path("app/src/main/assets/changelog.json")
+          entries = json.loads(changelog_path.read_text(encoding="utf-8"))
+          entry = json.loads(Path("changelog-entry.json").read_text(encoding="utf-8"))
+          if entry.get("version") != version:
+              raise SystemExit("Generated changelog version does not match calculated version.")
+          keys = ("features", "bugfixes", "improvements")
+          if any(not isinstance(entry.get(key), list) for key in keys):
+              raise SystemExit("Generated changelog entry has an invalid schema.")
+          if not any(entry[key] for key in keys):
+              raise SystemExit("No user-facing changes were detected; refusing to publish an empty changelog.")
+          entries.insert(0, entry)
+          changelog_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          gradle_path = Path("app/build.gradle.kts")
+          gradle = gradle_path.read_text(encoding="utf-8")
+          gradle, name_count = re.subn(r'(versionName\s*=\s*")[^"]+(")', lambda m: m.group(1) + version + m.group(2), gradle, count=1)
+          gradle, code_count = re.subn(r'(versionCode\s*=\s*)\d+', lambda m: m.group(1) + str(version_code), gradle, count=1)
+          if name_count != 1 or code_count != 1:
+              raise SystemExit("Could not safely update versionName/versionCode in app/build.gradle.kts.")
+          gradle_path.write_text(gradle, encoding="utf-8")
+          json.loads(changelog_path.read_text(encoding="utf-8"))
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/changelog.json app/build.gradle.kts
+          git commit -m "chore(release): prepare $VERSION (run $GITHUB_RUN_ID)"
+          git push origin HEAD:main
+
+          RELEASE_SOURCE_SHA="$(git rev-parse HEAD)"
+          echo "release_source_sha=$RELEASE_SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "changelog_commit=$RELEASE_SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "Prepared $VERSION (versionCode $VERSION_CODE) at $RELEASE_SOURCE_SHA"
+
+      - name: Trigger and wait for release APK and AAB builds
         id: builds
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
+          RELEASE_SOURCE_SHA: ${{ steps.prepare.outputs.release_source_sha }}
         run: |
           set -euo pipefail
-
-          # Capture the start time before dispatching either workflow so both
-          # runs can be identified even if GitHub takes a few seconds to list them.
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "::error::EXPRESSIVE_RELEASE_TOKEN is required to dispatch and monitor the build workflows."
+            exit 1
+          fi
           STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-          echo "Starting signed release APK build..."
           gh workflow run build-release-apk.yml --ref main --repo "$GITHUB_REPOSITORY"
-
-          echo "Starting signed Play Store APK/AAB build..."
-          gh workflow run build-playstore-apk-aab.yml --ref main --repo "$GITHUB_REPOSITORY"
+          gh workflow run build-aab.yml --ref main --repo "$GITHUB_REPOSITORY"
 
           find_run_id() {
             local workflow_file="$1"
             gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow_file/runs" \
-              -f branch=main \
-              -f event=workflow_dispatch \
-              -F per_page=50 \
-              --jq ".workflow_runs[]
-                | select(.head_sha == \"$GITHUB_SHA\" and .created_at >= \"$STARTED_AT\")
-                | .id" | head -n 1
+              -f branch=main -f event=workflow_dispatch -F per_page=50 \
+              --jq ".workflow_runs[] | select(.head_sha == \"$RELEASE_SOURCE_SHA\" and .created_at >= \"$STARTED_AT\") | .id" | head -n 1
           }
 
-          RELEASE_RUN_ID=""
-          PLAYSTORE_RUN_ID=""
-
-          # Allow GitHub's Actions API time to expose both newly dispatched runs.
+          APK_RUN_ID=""
+          AAB_RUN_ID=""
           for attempt in {1..60}; do
-            if [[ -z "$RELEASE_RUN_ID" ]]; then
-              RELEASE_RUN_ID="$(find_run_id "build-release-apk.yml")"
-            fi
-            if [[ -z "$PLAYSTORE_RUN_ID" ]]; then
-              PLAYSTORE_RUN_ID="$(find_run_id "build-playstore-apk-aab.yml")"
-            fi
-
-            if [[ -n "$RELEASE_RUN_ID" && -n "$PLAYSTORE_RUN_ID" ]]; then
-              break
-            fi
+            [[ -n "$APK_RUN_ID" ]] || APK_RUN_ID="$(find_run_id build-release-apk.yml)"
+            [[ -n "$AAB_RUN_ID" ]] || AAB_RUN_ID="$(find_run_id build-aab.yml)"
+            [[ -n "$APK_RUN_ID" && -n "$AAB_RUN_ID" ]] && break
             sleep 10
           done
-
-          if [[ -z "$RELEASE_RUN_ID" || -z "$PLAYSTORE_RUN_ID" ]]; then
-            echo "::error::Timed out waiting for both signed build workflows to start."
-            echo "Release APK run: ${RELEASE_RUN_ID:-not found}"
-            echo "Play Store run: ${PLAYSTORE_RUN_ID:-not found}"
+          if [[ -z "$APK_RUN_ID" || -z "$AAB_RUN_ID" ]]; then
+            echo "::error::Timed out waiting for both build workflows to start."
             exit 1
           fi
 
-          echo "Release APK workflow run: $RELEASE_RUN_ID"
-          echo "Play Store workflow run: $PLAYSTORE_RUN_ID"
-          echo "release_run_id=$RELEASE_RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "playstore_run_id=$PLAYSTORE_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Waiting for release APK build $APK_RUN_ID..."
+          gh run watch "$APK_RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
+          echo "Waiting for AAB build $AAB_RUN_ID..."
+          gh run watch "$AAB_RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
+          echo "apk_run_id=$APK_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "aab_run_id=$AAB_RUN_ID" >> "$GITHUB_OUTPUT"
 
-          # Both builds are already running. Wait for each and fail immediately
-          # if either workflow fails; publishing never proceeds with partial assets.
-          echo "Waiting for signed release APK build..."
-          gh run watch "$RELEASE_RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
-
-          echo "Waiting for signed Play Store APK/AAB build..."
-          gh run watch "$PLAYSTORE_RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
-
-          echo "Both signed build workflows completed successfully."
-      - name: Download signed build artifacts
+      - name: Download release APK and AAB artifacts
         env:
           GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p release-assets/release release-assets/playstore
-          gh run download "${{ steps.builds.outputs.release_run_id }}" \
+          mkdir -p release-assets/apk release-assets/aab
+          gh run download "${{ steps.builds.outputs.apk_run_id }}" \
             --repo "$GITHUB_REPOSITORY" --name expressive-island-release \
-            --dir release-assets/release
-          gh run download "${{ steps.builds.outputs.playstore_run_id }}" \
-            --repo "$GITHUB_REPOSITORY" --name expressive-island-playstore \
-            --dir release-assets/playstore
+            --dir release-assets/apk
+          gh run download "${{ steps.builds.outputs.aab_run_id }}" \
+            --repo "$GITHUB_REPOSITORY" --name expressive-island-aab \
+            --dir release-assets/aab
 
-      - name: Prepare release notes from changelog.json
-        shell: bash
-        env:
-          TAG_NAME: ${{ inputs.tag_name }}
-        run: |
-          set -euo pipefail
-          VERSION="${TAG_NAME#v}"
-          python3 - "$VERSION" <<'PY'
-          import json
-          import pathlib
-          import sys
-
-          version = sys.argv[1]
-          changelog = json.loads(pathlib.Path("app/src/main/assets/changelog.json").read_text())
-          entry = next((item for item in changelog if item.get("version") == version), None)
-          if entry is None:
-              raise SystemExit(f"No changelog entry found for version {version}")
-
-          lines = [f"## Expressive Island {version}", ""]
-          if entry.get("description"):
-              lines += [entry["description"], ""]
-          for key, heading in (("features", "What's New"), ("bugfixes", "Fixes & Improvements")):
-              items = entry.get(key, [])
-              if items:
-                  lines += [f"### {heading}", ""]
-                  lines += [f"- {item}" for item in items]
-                  lines.append("")
-          pathlib.Path("release-notes.md").write_text("\n".join(lines).rstrip() + "\n")
-          PY
-
-      - name: Verify release assets
+      - name: Verify release artifacts
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_APK="release-assets/release/expressive-island-release.apk"
-          PLAYSTORE_APK="release-assets/playstore/expressive-island-playstore.apk"
-          PLAYSTORE_AAB="release-assets/playstore/expressive-island-playstore.aab"
-          for file in "$RELEASE_APK" "$PLAYSTORE_APK" "$PLAYSTORE_AAB"; do
+          APK="release-assets/apk/expressive-island-release.apk"
+          AAB="release-assets/aab/expressive-island.aab"
+          for file in "$APK" "$AAB"; do
             if [[ ! -s "$file" ]]; then
-              echo "::error::Missing or empty artifact: $file"
+              echo "::error::Missing or empty release artifact: $file"
               exit 1
             fi
           done
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
-          "$APKSIGNER" verify --verbose "$RELEASE_APK"
-          "$APKSIGNER" verify --verbose "$PLAYSTORE_APK"
-          jarsigner -verify "$PLAYSTORE_AAB"
+          "$APKSIGNER" verify --verbose "$APK"
+          jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-verification.txt" 2>&1
+          if ! grep -qi "jar verified" "$RUNNER_TEMP/aab-verification.txt"; then
+            cat "$RUNNER_TEMP/aab-verification.txt"
+            echo "::error::AAB signature verification did not report a verified archive."
+            exit 1
+          fi
 
-      - name: Create or update GitHub Release
+      - name: Create GitHub Release
+        id: release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag_name }}
-          name: Expressive Island ${{ inputs.tag_name }}
+          tag_name: ${{ steps.validate.outputs.tag_name }}
+          name: Expressive Island ${{ steps.validate.outputs.tag_name }}
+          target_commitish: ${{ steps.prepare.outputs.release_source_sha }}
           body_path: release-notes.md
           files: |
-            release-assets/release/expressive-island-release.apk
-            release-assets/playstore/expressive-island-playstore.apk
-            release-assets/playstore/expressive-island-playstore.aab
+            release-assets/apk/expressive-island-release.apk
+            release-assets/aab/expressive-island.aab
           fail_on_unmatched_files: true
           prerelease: false
+
+      # If the release transaction fails or is cancelled, restore only its version metadata
+      # and changelog entry while preserving unrelated main-branch changes.
+      - name: Roll back failed release transaction
+        if: ${{ always() && steps.validate.outputs.version != '' && (failure() || cancelled()) }}
+        env:
+          GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
+          TAG_NAME: ${{ steps.validate.outputs.tag_name }}
+          VERSION: ${{ steps.validate.outputs.version }}
+          BASE_TAG: ${{ steps.validate.outputs.base_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release delete "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+          git push origin ":refs/tags/$TAG_NAME" 2>/dev/null || true
+
+          git fetch origin main
+          PREPARE_COMMIT="$(git log origin/main --fixed-strings --grep="chore(release): prepare $VERSION (run $GITHUB_RUN_ID)" -1 --format=%H)"
+          if [[ -z "$PREPARE_COMMIT" ]]; then
+            echo "No release metadata commit was pushed; nothing to roll back."
+            exit 0
+          fi
+          git checkout -B release-rollback origin/main
+          python3 - "$VERSION" "$BASE_TAG" <<'PY'
+          import json, re, subprocess, sys
+          from pathlib import Path
+
+          version, base_tag = sys.argv[1], sys.argv[2]
+          changelog_path = Path("app/src/main/assets/changelog.json")
+          entries = json.loads(changelog_path.read_text(encoding="utf-8"))
+          filtered = [entry for entry in entries if entry.get("version") != version]
+          if len(filtered) != len(entries):
+              changelog_path.write_text(json.dumps(filtered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          baseline = subprocess.check_output(["git", "show", f"{base_tag}:app/build.gradle.kts"], text=True)
+          base_name = re.search(r'versionName\s*=\s*"([^"]+)"', baseline)
+          base_code = re.search(r'versionCode\s*=\s*(\d+)', baseline)
+          if not base_name or not base_code:
+              raise SystemExit("Could not recover previous version metadata from release tag.")
+          gradle_path = Path("app/build.gradle.kts")
+          gradle = gradle_path.read_text(encoding="utf-8")
+          gradle, n1 = re.subn(r'(versionName\s*=\s*")[^"]+(")', lambda m: m.group(1) + base_name.group(1) + m.group(2), gradle, count=1)
+          gradle, n2 = re.subn(r'(versionCode\s*=\s*)\d+', lambda m: m.group(1) + base_code.group(1), gradle, count=1)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("Could not safely restore version metadata.")
+          gradle_path.write_text(gradle, encoding="utf-8")
+          PY
+          if ! git diff --quiet -- app/src/main/assets/changelog.json app/build.gradle.kts; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/src/main/assets/changelog.json app/build.gradle.kts
+            git commit -m "chore(release): roll back failed $VERSION (run $GITHUB_RUN_ID)"
+            git push origin HEAD:main
+          fi
+          echo "Rollback completed; version metadata restored to $BASE_TAG."

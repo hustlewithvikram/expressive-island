@@ -25,12 +25,13 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val viewModel: AppViewModel = viewModel()
             val theme by viewModel.theme.collectAsStateWithLifecycle()
+            val themeColorPreset by viewModel.themeColorPreset.collectAsStateWithLifecycle()
             val darkTheme = theme.isDark()
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView)
                     .isAppearanceLightStatusBars = !darkTheme
             }
-            ExpressiveIslandTheme(appTheme = theme) {
+            ExpressiveIslandTheme(appTheme = theme, colorPreset = themeColorPreset) {
                 MainScreen(viewModel)
             }
         }

@@ -1,4 +1,4 @@
-name: Build Play Store APK and AAB (Signed)
+name: Build Android App Bundle (Signed)
 
 on:
   workflow_dispatch:
@@ -7,12 +7,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: expressive-island-playstore
+  group: expressive-island-aab
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build signed Play Store APK and AAB
+    name: Build and verify signed AAB
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -43,7 +43,7 @@ jobs:
               exit 1
             fi
           done
-          KEYSTORE_PATH="$RUNNER_TEMP/expressive-island-playstore.jks"
+          KEYSTORE_PATH="$RUNNER_TEMP/expressive-island-aab.jks"
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
           {
@@ -53,44 +53,38 @@ jobs:
             echo "EXPRESSIVE_RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Build signed release APK and Android App Bundle
-        run: ./gradlew assembleRelease bundleRelease --build-cache --parallel --no-daemon
+      - name: Build signed Android App Bundle
+        run: ./gradlew bundleRelease --build-cache --parallel --no-daemon
 
-      - name: Prepare and verify APK
+      - name: Prepare and verify AAB
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          APK_FILES=(app/build/outputs/apk/release/*.apk)
-          if [[ ${#APK_FILES[@]} -ne 1 ]]; then
-            echo "::error::Expected exactly one release APK, found ${#APK_FILES[@]}."
-            printf '%s\n' "${APK_FILES[@]}"
-            exit 1
-          fi
           AAB_FILES=(app/build/outputs/bundle/release/*.aab)
           if [[ ${#AAB_FILES[@]} -ne 1 ]]; then
             echo "::error::Expected exactly one release AAB, found ${#AAB_FILES[@]}."
             printf '%s\n' "${AAB_FILES[@]}"
             exit 1
           fi
-          mkdir -p "$RUNNER_TEMP/playstore-artifact"
-          cp "${APK_FILES[0]}" "$RUNNER_TEMP/playstore-artifact/expressive-island-playstore.apk"
-          cp "${AAB_FILES[0]}" "$RUNNER_TEMP/playstore-artifact/expressive-island-playstore.aab"
-          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
-          "$APKSIGNER" verify --verbose "$RUNNER_TEMP/playstore-artifact/expressive-island-playstore.apk"
-          jarsigner -verify "$RUNNER_TEMP/playstore-artifact/expressive-island-playstore.aab"
+          mkdir -p "$RUNNER_TEMP/aab-artifact"
+          cp "${AAB_FILES[0]}" "$RUNNER_TEMP/aab-artifact/expressive-island.aab"
+          jarsigner -verify -verbose -certs "$RUNNER_TEMP/aab-artifact/expressive-island.aab" > "$RUNNER_TEMP/aab-verification.txt" 2>&1
+          if ! grep -qi "jar verified" "$RUNNER_TEMP/aab-verification.txt"; then
+            cat "$RUNNER_TEMP/aab-verification.txt"
+            echo "::error::AAB signature verification did not report a verified archive."
+            exit 1
+          fi
 
-      - name: Upload signed Play Store APK and AAB
+      - name: Upload signed AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: expressive-island-playstore
-          path: |
-            ${{ runner.temp }}/playstore-artifact/expressive-island-playstore.apk
-            ${{ runner.temp }}/playstore-artifact/expressive-island-playstore.aab
+          name: expressive-island-aab
+          path: ${{ runner.temp }}/aab-artifact/expressive-island.aab
           if-no-files-found: error
           retention-days: 30
 
       - name: Remove temporary signing key
         if: always()
         shell: bash
-        run: rm -f "$RUNNER_TEMP/expressive-island-playstore.jks"
+        run: rm -f "$RUNNER_TEMP/expressive-island-aab.jks"

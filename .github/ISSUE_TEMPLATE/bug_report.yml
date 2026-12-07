@@ -1,0 +1,120 @@
+name: Bug report
+description: Report a reproducible problem in Expressive Island
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Expressive Island. Search existing issues first so reports are not duplicated. Remove personal information from screenshots and logs.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Bug summary
+      description: A clear, concise description of what is broken.
+      placeholder: The expanded call island clips the action buttons...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      description: Select the closest match. Add more context below if needed.
+      options:
+        - Notifications
+        - Incoming / outgoing calls
+        - Music and media
+        - Timers and ongoing activities
+        - System events and status
+        - Appearance and animations
+        - Assistant
+        - Permissions and integrations
+        - Settings and backup
+        - Performance / battery
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Often
+        - Sometimes
+        - Happened only once
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps so the issue can be reproduced.
+      placeholder: |
+        1. Open...
+        2. Enable...
+        3. Trigger...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happened instead? Include screenshots or a screen recording when useful.
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: Expressive Island version
+      description: Find this in Profile → About.
+      placeholder: "0.1.7"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version
+      placeholder: "Android 16"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: "Google Pixel 10a"
+    validations:
+      required: true
+  - type: checkboxes
+    id: tags
+    attributes:
+      label: Additional tags
+      description: Select every tag that fits this report.
+      options:
+        - label: UI / UX
+        - label: Animation
+        - label: Notifications
+        - label: Calls
+        - label: Music / media
+        - label: System events
+        - label: Performance
+        - label: Permissions / integrations
+        - label: Crash
+        - label: Device compatibility
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or additional context
+      description: Paste relevant logcat output, steps, or details. Remove tokens, account data, phone numbers, and other private information.
+      render: text
+    validations:
+      required: false

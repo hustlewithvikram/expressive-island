@@ -3,7 +3,6 @@ package com.vikram.expressiveisland.overlay.contents
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,6 +16,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.OpenInNew
@@ -101,7 +104,7 @@ fun IncomingCallExpandedContent(
                 start = CALL_INCOMING_SIDE_PAD_DP.dp,
                 end = CALL_INCOMING_SIDE_PAD_DP.dp,
                 top = CALL_INCOMING_TOP_PAD_DP.dp,
-                bottom = CALL_INCOMING_BOTTOM_PAD_DP.dp,
+                bottom = CALL_INCOMING_SIDE_PAD_DP.dp,
             ),
     ) {
         // Caller row — pinned just below the top camera clearance, so the single label (already the
@@ -182,7 +185,7 @@ fun CallSingleRowContent(
     incoming: Boolean,
     onAction: (IslandAction) -> Unit,
 ) {
-    val photo = onCall?.photo?.takeIf { call.showPhoto }
+    val photo = onCall?.photo?.takeIf { call.miniShowPhoto }
     // The decline / hang-up (destructive) action; fall back to the first action if the dialer flags none.
     val hangUp = event.actions.firstOrNull { it.destructive } ?: event.actions.firstOrNull { !it.answer }
     val answer = event.actions.firstOrNull { it.answer }
@@ -218,13 +221,13 @@ fun CallSingleRowContent(
                         )
                     }
             } else {
-                AnimatedVisibility(visible = call.showDuration) {
+                AnimatedVisibility(visible = call.miniShowDuration) {
                     CallStatus(onCall = onCall)
                 }
             }
             if (!incoming) TileTitle(title = event.label)
         }
-        if (call.showActions) {
+        if (call.miniShowActions) {
             if (incoming) {
                 if (answer != null) {
                     CallCircleButton(
@@ -248,7 +251,7 @@ fun CallSingleRowContent(
                 val fill = call.hangUpColor.resolve()
                 CallCircleButton(
                     icon = Icons.Rounded.CallEnd,
-                    description = if (onCall?.outgoing == true) "Cancel call" else "Hang up",
+                    description = if (onCall?.outgoing == true) "Hang up" else "Hang up",
                     container = fill,
                     content = if (fill.luminance() > 0.5f) PillTextColorDark else PillTextColor,
                     onClick = { onAction(hangUp) },
@@ -309,9 +312,10 @@ fun CallExpandedContent(
     event: IslandEvent,
     onCall: OnCall?,
     onAction: (IslandAction) -> Unit,
-    onAddCall: () -> Unit,
+    onHeightMeasured: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current.density
     val call = event.call ?: return
     val contactPhoto = onCall?.photo
     val photo = contactPhoto?.takeIf { call.showPhoto }
@@ -319,19 +323,27 @@ fun CallExpandedContent(
         ?: event.actions.firstOrNull { !it.answer }
     val liveMuted by CallAudioBus.muted.collectAsStateWithLifecycle()
     val liveSpeakerOn by CallAudioBus.speakerOn.collectAsStateWithLifecycle()
+    val liveBluetoothOn by CallAudioBus.bluetoothOn.collectAsStateWithLifecycle()
+    val bluetoothAvailable by CallAudioBus.bluetoothAvailable.collectAsStateWithLifecycle()
     var previewMuted by remember(event.detail) { mutableStateOf(false) }
     var previewSpeakerOn by remember(event.detail) { mutableStateOf(false) }
+    var previewBluetoothOn by remember(event.detail) { mutableStateOf(false) }
     var previewHeld by remember(event.detail) { mutableStateOf(false) }
     val isPreview = event.id == -1L
     val muted = if (isPreview) previewMuted else liveMuted
     val speakerOn = if (isPreview) previewSpeakerOn else liveSpeakerOn
+    val bluetoothOn = if (isPreview) previewBluetoothOn else liveBluetoothOn
     val activeFill = call.otherButtonColor.resolve()
 
     LaunchedEffect(isPreview) {
         if (!isPreview) CallAudioBus.refresh(context)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight(unbounded = true),
+    ) {
         if (call.expandedPhotoBackground && contactPhoto != null) {
             Image(
                 bitmap = contactPhoto,
@@ -353,15 +365,19 @@ fun CallExpandedContent(
         }
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .wrapContentHeight(unbounded = true)
                 .padding(
                     start = 20.dp,
                     end = 20.dp,
-                    top = CALL_EXPANDED_TOP_PAD_DP.dp,
-                    bottom = 8.dp,
-                ),
+                    bottom = 20.dp,
+                )
+                .onSizeChanged { size ->
+                    onHeightMeasured((size.height / density).roundToInt())
+                },
             verticalArrangement = Arrangement.spacedBy(CALL_EXPANDED_ROW_GAP_DP.dp),
         ) {
+        Spacer(modifier = Modifier.height(CALL_EXPANDED_TOP_PAD_DP.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -385,29 +401,27 @@ fun CallExpandedContent(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                if (call.showDuration) CallStatus(onCall = onCall)
+                if (call.showDuration) {
+                    CallStatus(onCall = onCall)
+                }
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (onCall?.outgoing == true) {
-                CallControlButton(
-                    icon = Icons.Rounded.PersonAdd,
-                    label = "Add call",
-                    active = false,
-                    activeColor = activeFill,
-                    modifier = Modifier.weight(1f),
-                    onClick = onAddCall,
-                )
-            } else {
+        if (call.showActions) {
+            val holdAction = event.actions.firstOrNull {
+                it.label.contains("hold", ignoreCase = true) ||
+                    it.label.contains("resume", ignoreCase = true)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 CallControlButton(
                     icon = if (muted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
                     label = "Mute",
                     active = muted,
                     activeColor = activeFill,
+                    showLabel = call.showButtonLabels,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (isPreview) previewMuted = !previewMuted
@@ -419,24 +433,34 @@ fun CallExpandedContent(
                     label = "Speaker",
                     active = speakerOn,
                     activeColor = activeFill,
+                    showLabel = call.showButtonLabels,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (isPreview) previewSpeakerOn = !previewSpeakerOn
                         else CallAudioBus.toggleSpeaker(context)
                     },
                 )
-                val holdAction = event.actions.firstOrNull {
-                    it.label.contains("hold", ignoreCase = true) ||
-                        it.label.contains("resume", ignoreCase = true)
+                if (bluetoothAvailable || isPreview) {
+                    CallControlButton(
+                        icon = Icons.Rounded.Bluetooth,
+                        label = "Bluetooth",
+                        active = bluetoothOn,
+                        activeColor = activeFill,
+                        showLabel = call.showButtonLabels,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (isPreview) previewBluetoothOn = !previewBluetoothOn
+                            else CallAudioBus.toggleBluetooth(context)
+                        },
+                    )
                 }
                 if (holdAction != null || isPreview) {
                     CallControlButton(
-                        icon = if (previewHeld || holdAction?.label?.contains("resume", true) == true) {
-                            Icons.Rounded.PlayArrow
-                        } else Icons.Rounded.Pause,
-                        label = if (previewHeld || holdAction?.label?.contains("resume", true) == true) "Resume" else "Hold",
-                        active = previewHeld || holdAction?.label?.contains("resume", true) == true,
+                        icon = if (holdAction?.label?.contains("resume", true) == true || (isPreview && previewHeld)) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        label = if (holdAction?.label?.contains("resume", true) == true || (isPreview && previewHeld)) "Resume" else "Hold",
+                        active = holdAction?.label?.contains("resume", true) == true || (isPreview && previewHeld),
                         activeColor = activeFill,
+                        showLabel = call.showButtonLabels,
                         modifier = Modifier.weight(1f),
                         onClick = {
                             if (isPreview) previewHeld = !previewHeld
@@ -444,14 +468,6 @@ fun CallExpandedContent(
                         },
                     )
                 }
-                CallControlButton(
-                    icon = Icons.Rounded.Call,
-                    label = "Add call",
-                    active = false,
-                    activeColor = activeFill,
-                    modifier = Modifier.weight(1f),
-                    onClick = onAddCall,
-                )
             }
         }
 
@@ -481,10 +497,12 @@ fun CallExpandedContent(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(Icons.Rounded.CallEnd, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text(
-                            if (onCall?.outgoing == true) "Cancel call" else stringResource(R.string.phone_hang_up),
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        if (call.showButtonLabels) {
+                            Text(
+                                stringResource(R.string.phone_hang_up),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
@@ -493,6 +511,12 @@ fun CallExpandedContent(
     }
 }
 
+
+/**
+ * Shared mini-call edge inset for every compact call action layout.
+ * Keep the width calculation in DynamicIsland tied to this constant.
+ */
+internal const val MINI_CALL_EDGE_PADDING_DP = 8
 
 /** Compact connected-call pill: caller portrait on the left and a live duration on the right. */
 @Composable
@@ -507,11 +531,11 @@ fun MiniCallContent(
     incoming: Boolean,
     onAction: (IslandAction) -> Unit,
 ) {
-    val photo = onCall?.photo?.takeIf { call.showPhoto }
+    val photo = onCall?.photo?.takeIf { call.miniShowPhoto }
     val start = onCall?.startTimeMs
     var now by remember(start) { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(start, call.showDuration, incoming, onCall?.outgoing) {
-        if (start != null && call.showDuration && !incoming && onCall?.outgoing != true) {
+    LaunchedEffect(start, call.miniShowDuration, incoming, onCall?.outgoing) {
+        if (start != null && call.miniShowDuration && !incoming && onCall?.outgoing != true) {
             while (true) {
                 now = System.currentTimeMillis()
                 delay(1_000L)
@@ -526,16 +550,18 @@ fun MiniCallContent(
         if (hours > 0) "%02d:%02d:%02d".format(hours, minutes, seconds)
         else "%02d:%02d".format(minutes, seconds)
     } else null
-    val showDuration = call.showDuration && duration != null
+    val showDuration = call.miniShowDuration && duration != null
     val answer = event.actions.firstOrNull { it.answer }
     val hangUp = event.actions.firstOrNull { it.destructive }
         ?: event.actions.firstOrNull { !it.answer }
-    val showIncomingActions = incoming && call.showActions && (answer != null || hangUp != null)
-    val showOutgoingAction = !incoming && onCall?.outgoing == true && call.showActions && hangUp != null
+    // Keep the real Hang up action available independently of the duration visibility toggle.
+    val showOngoingHangUpAction = !incoming && onCall?.outgoing != true && call.miniShowActions && hangUp != null
+    val showIncomingActions = incoming && call.miniShowActions && (answer != null || hangUp != null)
+    val showOutgoingAction = !incoming && onCall?.outgoing == true && call.miniShowActions && hangUp != null
     val avatarSize = photoWidthDp.coerceAtMost((heightDp - 16).coerceAtLeast(24)).dp
 
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxSize().padding(start = MINI_CALL_EDGE_PADDING_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (photoWidthDp > 0 || trailingWidthDp > 0) {
@@ -545,29 +571,34 @@ fun MiniCallContent(
                 modifier = Modifier.width(photoWidthDp.dp).fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                if (call.showPhoto) {
-                    if (photo != null) {
-                        Image(
-                            bitmap = photo,
-                            contentDescription = "Caller photo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(avatarSize).clip(CircleShape),
-                        )
-                    } else {
-                        IconBadge(event = event, badgeSize = avatarSize, iconSize = 18.dp)
-                    }
+                if (call.miniShowPhoto && photo != null) {
+                    Image(
+                        bitmap = photo,
+                        contentDescription = "Caller photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(avatarSize).clip(CircleShape),
+                    )
+                } else {
+                    IconBadge(event = event, badgeSize = avatarSize, iconSize = 18.dp)
                 }
             }
 
             Spacer(modifier = Modifier.width(notchGapDp.dp))
 
             if (trailingWidthDp > 0) Box(
-                modifier = Modifier.width(trailingWidthDp.dp).fillMaxSize(),
-                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .width(trailingWidthDp.dp)
+                    .fillMaxSize()
+                    .padding(
+                        end = MINI_CALL_EDGE_PADDING_DP.dp,
+                        top = MINI_CALL_EDGE_PADDING_DP.dp,
+                        bottom = MINI_CALL_EDGE_PADDING_DP.dp,
+                    ),
+                contentAlignment = Alignment.CenterEnd,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (showOngoingHangUpAction) 10.dp else 6.dp),
                 ) {
                     when {
                         showIncomingActions -> {
@@ -596,21 +627,33 @@ fun MiniCallContent(
                             val fill = call.hangUpColor.resolve()
                             MiniCallActionButton(
                                 icon = Icons.Rounded.CallEnd,
-                                description = "Cancel call",
+                                description = "Hang up",
                                 container = fill,
                                 content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
                                 onClick = { onAction(hangUp!!) },
                             )
                         }
-                        showDuration -> {
-                            Text(
-                                text = duration!!,
-                                color = LocalContentColor.current,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                        showDuration || showOngoingHangUpAction -> {
+                            if (showDuration) {
+                                Text(
+                                    text = duration!!,
+                                    color = LocalContentColor.current,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            if (showOngoingHangUpAction) {
+                                val fill = call.hangUpColor.resolve()
+                                MiniCallActionButton(
+                                    icon = Icons.Rounded.CallEnd,
+                                    description = "Hang up",
+                                    container = fill,
+                                    content = if (fill.luminance() > 0.5f) Color.Black else Color.White,
+                                    onClick = { onAction(hangUp!!) },
+                                )
+                            }
                         }
                     }
                 }
@@ -665,6 +708,7 @@ private fun CallControlButton(
     active: Boolean,
     activeColor: Color,
     modifier: Modifier = Modifier,
+    showLabel: Boolean = true,
     onClick: () -> Unit,
 ) {
     val fill = if (active) activeColor else Color(0xFFE2E8FF)
@@ -700,7 +744,7 @@ private fun CallControlButton(
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
             Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            if (showLabel) Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -753,7 +797,7 @@ internal fun callExpandedExtraDp(showHangUp: Boolean): Int =
     CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_TOGGLE_DP +
         if (showHangUp) CALL_EXPANDED_ROW_GAP_DP + CALL_EXPANDED_HANGUP_DP else 0
 
-private const val CALL_EXPANDED_ROW_GAP_DP = 12
+private const val CALL_EXPANDED_ROW_GAP_DP = 10
 private const val CALL_EXPANDED_TOGGLE_DP = 68
 private const val CALL_EXPANDED_HANGUP_DP = 54
 

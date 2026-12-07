@@ -156,6 +156,8 @@ data class IslandEvent(
     val appColor: Color? = null,
     /** Original system-event type retained while this event moves between overlay slots. */
     val systemEventType: SystemEventType? = null,
+    /** True when this event is the always-available persistent Torch tile. */
+    val torchTile: Boolean = false,
 )
 
 /** Display options for the persistent download tile. */
@@ -216,6 +218,33 @@ data class CallTileOptions(
     val showPhoto: Boolean,
     val showDuration: Boolean,
     val showActions: Boolean,
+    /** Compact pill presentation is configured independently from expanded call content. */
+    val miniShowPhoto: Boolean = showPhoto,
+    val miniShowActions: Boolean = showActions,
+    val miniShowDuration: Boolean = showDuration,
+    /** Whether a newly detected call starts in the expanded presentation. */
+    val defaultExpanded: Boolean = false,
+    val incomingDefaultExpanded: Boolean = defaultExpanded,
+    val outgoingDefaultExpanded: Boolean = defaultExpanded,
+    val ongoingDefaultExpanded: Boolean = defaultExpanded,
+    val incomingShowPhoto: Boolean = showPhoto,
+    val outgoingShowPhoto: Boolean = showPhoto,
+    val ongoingShowPhoto: Boolean = showPhoto,
+    val incomingShowActions: Boolean = showActions,
+    val outgoingShowActions: Boolean = showActions,
+    val ongoingShowActions: Boolean = showActions,
+    val incomingShowDuration: Boolean = showDuration,
+    val outgoingShowDuration: Boolean = showDuration,
+    val ongoingShowDuration: Boolean = showDuration,
+    val incomingMiniShowPhoto: Boolean = miniShowPhoto,
+    val outgoingMiniShowPhoto: Boolean = miniShowPhoto,
+    val ongoingMiniShowPhoto: Boolean = miniShowPhoto,
+    val incomingMiniShowActions: Boolean = miniShowActions,
+    val outgoingMiniShowActions: Boolean = miniShowActions,
+    val ongoingMiniShowActions: Boolean = miniShowActions,
+    val incomingMiniShowDuration: Boolean = miniShowDuration,
+    val outgoingMiniShowDuration: Boolean = miniShowDuration,
+    val ongoingMiniShowDuration: Boolean = miniShowDuration,
     /** Use the taller two-row layout for an incoming (ringing) call instead of the compact single row. */
     val incomingExpandedLayout: Boolean,
     /** Fill of the hang-up / end-call button. */

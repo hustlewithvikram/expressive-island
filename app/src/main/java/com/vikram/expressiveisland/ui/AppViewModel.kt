@@ -70,11 +70,14 @@ import com.vikram.expressiveisland.data.RecentColorPreferences
 import com.vikram.expressiveisland.data.StatusBarPreferences
 import com.vikram.expressiveisland.data.TimerTilePreferences
 import com.vikram.expressiveisland.data.TimerTileSettings
+import com.vikram.expressiveisland.data.TorchTilePreferences
+import com.vikram.expressiveisland.data.TorchTileSettings
 import com.vikram.expressiveisland.data.SwipeDismissDirection
 import com.vikram.expressiveisland.data.SwipeDismissTarget
 import com.vikram.expressiveisland.data.ThemePreferences
 import com.vikram.expressiveisland.overlay.satellite.SatellitePosition
 import com.vikram.expressiveisland.ui.theme.AppTheme
+import com.vikram.expressiveisland.ui.theme.ThemeColorPreset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -103,6 +106,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val phoneTilePreferences = PhoneTilePreferences(application)
     private val timerTilePreferences = TimerTilePreferences(application)
     private val downloadTilePreferences = DownloadTilePreferences(application)
+    private val torchTilePreferences = TorchTilePreferences(application)
     private val assistantTilePreferences = AssistantTilePreferences(application)
     private val appPreferences = AppPreferences(application)
     private val recentColorPreferences = RecentColorPreferences(application)
@@ -176,6 +180,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyMap(),
+        )
+
+    val torchTile: StateFlow<TorchTileSettings> =
+        torchTilePreferences.settings.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = TorchTileSettings(),
         )
 
     val tileEnabled: StateFlow<Map<DynamicTile, Boolean>> =
@@ -254,6 +265,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = AppTheme.SYSTEM,
         )
 
+    val themeColorPreset: StateFlow<ThemeColorPreset> =
+        themePreferences.colorPreset.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ThemeColorPreset.SYSTEM,
+        )
+
     val behaviour: StateFlow<BehaviourSettings> =
         behaviourPreferences.settings.stateIn(
             scope = viewModelScope,
@@ -285,6 +303,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         JsonSettings.PHONE_TILE to phoneTilePreferences,
         JsonSettings.TIMER_TILE to timerTilePreferences,
         JsonSettings.DOWNLOAD_TILE to downloadTilePreferences,
+        JsonSettings.TORCH_TILE to torchTilePreferences,
         JsonSettings.SATELLITE_RING to satelliteRingPreferences,
         JsonSettings.ASSISTANT_TILE to assistantTilePreferences,
         JsonSettings.ASSISTANT_INTEGRATION to assistantIntegrationPreferences,
@@ -306,7 +325,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 "app_prefs", "layout_prefs", "icon_prefs", "behaviour_prefs",
                 "appearance_prefs", "event_prefs", "dynamic_tile_prefs", "music_tile_prefs",
                 "phone_tile_prefs", "timer_tile_prefs", "download_tile_prefs",
-                "assistant_tile_prefs", "satellite_ring", "per_app_prefs", "recent_colors",
+                "assistant_tile_prefs", "torch_tile_prefs", "satellite_ring", "per_app_prefs", "recent_colors",
                 "status_bar_prefs", "permission_dot_prefs",
             )
             val hasExistingSettings = existingStoreFiles.any { name ->
@@ -429,6 +448,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         eventPreferences.setAnimatedIconLoop(type, loop)
     }
 
+    fun setTorchAlwaysOn(enabled: Boolean) = viewModelScope.launch {
+        torchTilePreferences.setAlwaysOn(enabled)
+    }
+
+    fun setTorchTimeoutSeconds(seconds: Int) = viewModelScope.launch {
+        torchTilePreferences.setTimeoutSeconds(seconds)
+    }
+
     fun setTileEnabled(tile: DynamicTile, enabled: Boolean) = viewModelScope.launch {
         if (tile == DynamicTile.PHONE) {
             phoneTilePreferences.setAllCallStatesEnabled(enabled)
@@ -456,6 +483,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAppEnabled(packageName: String, enabled: Boolean) = viewModelScope.launch {
         appPreferences.setEnabled(packageName, enabled)
+    }
+
+    fun setDisabledApps(packages: Set<String>) = viewModelScope.launch {
+        appPreferences.setDisabledPackages(packages)
     }
 
     fun setAppNormalOnly(packageName: String, normalOnly: Boolean) = viewModelScope.launch {
@@ -488,6 +519,57 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setMusicShowControls(enabled: Boolean) = viewModelScope.launch {
         musicTilePreferences.setShowControls(enabled)
+    }
+
+    fun setPhoneMiniShowPhoto(enabled: Boolean) = viewModelScope.launch { phoneTilePreferences.setMiniShowPhoto(enabled) }
+    fun setPhoneMiniShowActions(enabled: Boolean) = viewModelScope.launch { phoneTilePreferences.setMiniShowActions(enabled) }
+    fun setPhoneMiniShowDuration(enabled: Boolean) = viewModelScope.launch { phoneTilePreferences.setMiniShowDuration(enabled) }
+
+    fun setPhoneDefaultCallUiExpanded(state: CallState, expanded: Boolean) = viewModelScope.launch {
+        phoneTilePreferences.setDefaultCallUiExpanded(state, expanded)
+    }
+
+    fun setPhoneShowPhoto(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingShowPhoto(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingShowPhoto(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingShowPhoto(enabled)
+        }
+    }
+    fun setPhoneShowActions(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingShowActions(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingShowActions(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingShowActions(enabled)
+        }
+    }
+    fun setPhoneShowDuration(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingShowDuration(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingShowDuration(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingShowDuration(enabled)
+        }
+    }
+    fun setPhoneMiniShowPhoto(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingMiniShowPhoto(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingMiniShowPhoto(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingMiniShowPhoto(enabled)
+        }
+    }
+    fun setPhoneMiniShowActions(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingMiniShowActions(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingMiniShowActions(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingMiniShowActions(enabled)
+        }
+    }
+    fun setPhoneMiniShowDuration(state: CallState, enabled: Boolean) = viewModelScope.launch {
+        when (state) {
+            CallState.INCOMING -> phoneTilePreferences.setIncomingMiniShowDuration(enabled)
+            CallState.OUTGOING -> phoneTilePreferences.setOutgoingMiniShowDuration(enabled)
+            CallState.ONGOING -> phoneTilePreferences.setOngoingMiniShowDuration(enabled)
+        }
     }
 
     fun setPhoneShowPhoto(enabled: Boolean) = viewModelScope.launch {
@@ -732,6 +814,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun resetLayout() = viewModelScope.launch { layoutPreferences.reset() }
 
     fun setTheme(theme: AppTheme) = viewModelScope.launch { themePreferences.setTheme(theme) }
+
+    fun setThemeColorPreset(preset: ThemeColorPreset) = viewModelScope.launch {
+        themePreferences.setColorPreset(preset)
+    }
 
     fun setCutoutEnabled(enabled: Boolean) = viewModelScope.launch {
         behaviourPreferences.setCutoutEnabled(enabled)

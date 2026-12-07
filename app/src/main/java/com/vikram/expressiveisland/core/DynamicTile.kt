@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,4 +27,5 @@ enum class DynamicTile(
     TIMER(Icons.Rounded.Timer, R.string.tile_timer, R.string.tile_timer_desc, 0xFFF59E0B),
     DOWNLOAD(Icons.Rounded.FileDownload, R.string.tile_download, R.string.tile_download_desc, 0xFF38BDF8),
     ASSISTANT(Icons.Rounded.AutoAwesome, R.string.tile_assistant, R.string.tile_assistant_desc, 0xFF8B5CF6),
+    TORCH(Icons.Rounded.FlashOn, R.string.tile_torch, R.string.tile_torch_desc, 0xFFFACC15),
 }

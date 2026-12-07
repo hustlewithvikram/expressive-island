@@ -12,6 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,13 +44,14 @@ import androidx.compose.material.icons.automirrored.rounded.PhoneCallback
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Notifications
@@ -69,6 +74,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -86,6 +92,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -97,6 +104,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -110,6 +120,7 @@ import com.vikram.expressiveisland.ui.AppViewModel
 import com.vikram.expressiveisland.ui.components.ExpressiveSegmentedRow
 import com.vikram.expressiveisland.ui.pageTransition
 import com.vikram.expressiveisland.ui.theme.AppTheme
+import com.vikram.expressiveisland.ui.theme.ThemeColorPreset
 
 /**
  * Screens reachable from the Profile tab.
@@ -125,6 +136,8 @@ enum class ProfileRoute {
     Changelog,
     PermissionDetails,
     AppUpdates,
+    Backup,
+    Appearance,
 }
 
 @Composable
@@ -140,13 +153,23 @@ fun ProfileTab(
     onOpenPermissionDetails: () -> Unit,
     onExportSettings: () -> Unit,
     onImportSettings: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenAppearance: () -> Unit,
 ) {
     val routeStateHolder = rememberSaveableStateHolder()
     AnimatedContent(
         targetState = route,
         transitionSpec = {
-            val dir = if (targetState != ProfileRoute.List) 1 else -1
-
+            // Nested destinations move forward when their depth increases and reverse when
+            // returning to their parent. Checking only for List made PermissionDetails -> Access
+            // and Changelog -> About animate in the wrong direction.
+            fun depth(value: ProfileRoute): Int = when (value) {
+                ProfileRoute.List -> 0
+                ProfileRoute.Access, ProfileRoute.TestingTriggers, ProfileRoute.About,
+                ProfileRoute.AppUpdates, ProfileRoute.Backup, ProfileRoute.Appearance -> 1
+                ProfileRoute.PermissionDetails, ProfileRoute.Changelog -> 2
+            }
+            val dir = if (depth(targetState) > depth(initialState)) 1 else -1
             pageTransition(
                 viewModel.appearance.value.pageTransitionStyle,
                 dir,
@@ -168,14 +191,13 @@ fun ProfileTab(
                     onOpenPermissionDetails = onOpenPermissionDetails,
                     onExportSettings = onExportSettings,
                     onImportSettings = onImportSettings,
+                    onOpenBackup = onOpenBackup,
+                    onOpenAppearance = onOpenAppearance,
                 )
             }
 
             ProfileRoute.Access -> {
-                AccessSubpage(
-                    contentPadding = contentPadding,
-                    onOpenPermissionDetails = onOpenPermissionDetails,
-                )
+                AccessSubpage(contentPadding = contentPadding)
             }
 
             ProfileRoute.TestingTriggers -> {
@@ -183,10 +205,7 @@ fun ProfileTab(
             }
 
             ProfileRoute.About -> {
-                AboutSubpage(
-                    contentPadding = contentPadding,
-                    onOpenChangelog = onOpenChangelog,
-                )
+                AboutSubpage(contentPadding = contentPadding)
             }
 
             ProfileRoute.Changelog -> {
@@ -200,6 +219,9 @@ fun ProfileTab(
             ProfileRoute.PermissionDetails -> {
                 PermissionDetailsScreen(contentPadding)
             }
+
+            ProfileRoute.Backup -> BackupSubpage(contentPadding, onExportSettings, onImportSettings)
+            ProfileRoute.Appearance -> AppearanceSubpage(viewModel, contentPadding)
         }
         }
     }
@@ -217,10 +239,9 @@ private fun ProfileList(
     onOpenPermissionDetails: () -> Unit,
     onExportSettings: () -> Unit,
     onImportSettings: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenAppearance: () -> Unit,
 ) {
-    val theme by viewModel.theme.collectAsStateWithLifecycle()
-    val haptics = LocalHapticFeedback.current
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -241,55 +262,26 @@ private fun ProfileList(
             modifier = Modifier.height(20.dp),
         )
 
-        // =====================================================================
-        // APPEARANCE
-        // =====================================================================
-
-        SectionHeader(
-            title = stringResource(R.string.profile_appearance_section),
-            description = stringResource(R.string.profile_appearance_description),
-        )
-
+        // Appearance and backup are dedicated destinations to keep the Profile overview focused.
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp)),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            ThemeCard(
-                selected = theme,
-                onSelect = viewModel::setTheme,
-                shape = RoundedCornerShape(
-                    topStart = 24.dp,
-                    topEnd = 24.dp,
-                    bottomStart = 4.dp,
-                    bottomEnd = 4.dp,
-                ),
+            ProfileDestinationCard(
+                icon = Icons.Rounded.ColorLens,
+                title = "Appearance",
+                description = "Choose your app theme and language",
+                onClick = onOpenAppearance,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
             )
-
-            LanguageCard(
-                shape = RoundedCornerShape(
-                    topStart = 4.dp,
-                    topEnd = 4.dp,
-                    bottomStart = 24.dp,
-                    bottomEnd = 24.dp,
-                ),
+            ProfileDestinationCard(
+                icon = Icons.Rounded.Layers,
+                title = "Backup & restore",
+                description = "Export your settings or restore them from a backup",
+                onClick = onOpenBackup,
+                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp, topStart = 4.dp, topEnd = 4.dp),
             )
         }
-
-        // =====================================================================
-        // BACKUP & RESTORE
-        // =====================================================================
-
-        SectionHeader(
-            title = stringResource(R.string.profile_backup_section),
-            description = stringResource(R.string.profile_backup_description),
-        )
-
-        ExportSettingsCard(
-            onExportSettings = onExportSettings,
-            onImportSettings = onImportSettings,
-        )
 
         // =====================================================================
         // PROFILE SUBPAGES
@@ -345,27 +337,286 @@ private fun ProfileList(
     }
 }
 
+@Composable
+private fun BackupSubpage(
+    contentPadding: PaddingValues,
+    onExportSettings: () -> Unit,
+    onImportSettings: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        SectionHeader(
+            title = "Backup & restore",
+            description = "Create a portable copy of your setup, keep it somewhere safe, and restore it whenever you need it.",
+        )
+
+        // Primary actions stay together so users can immediately create or restore a file.
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Upload,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Manual backup",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Export your current settings as a JSON file",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onExportSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Upload, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Create backup")
+                }
+
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onImportSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Restore from backup file")
+                }
+
+                Text(
+                    "Choose the destination when exporting, or browse your device for an existing Expressive Island backup when restoring.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "What's included",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "A backup contains the app's configurable preferences, so your setup can be moved to another installation.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val included = listOf(
+                    "Appearance, theme and layout preferences",
+                    "Notification icons, events and behaviour",
+                    "Dynamic tiles and their configurations",
+                    "Assistant and other integration preferences",
+                    "Status bar, permission dot and customisation settings",
+                )
+                included.forEach { item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(item, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        "The JSON stores settings, not the app itself, Android permissions, notification history or external media files. Some permissions may need to be granted again after moving to another phone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Restore safely",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    "Restoring applies the settings contained in the selected file. Settings that are not present in an older backup are left unchanged.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "Create a fresh backup of your current setup before restoring, especially when switching devices or testing an older configuration.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Manage your backup files",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Backups are standard JSON files. Save copies in a folder you can find later, transfer them to another device, or keep multiple dated versions before making major changes.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "For privacy, review a backup before sharing it. It may contain personal configuration choices and references to custom resources.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceSubpage(
+    viewModel: AppViewModel,
+    contentPadding: PaddingValues,
+) {
+    val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val colorPreset by viewModel.themeColorPreset.collectAsStateWithLifecycle()
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SectionHeader(
+            title = "Appearance",
+            description = "Personalise how Expressive Island looks and choose the language used throughout the app.",
+        )
+        ThemeCard(
+            selected = theme,
+            selectedPreset = colorPreset,
+            onSelect = viewModel::setTheme,
+            onPresetSelect = viewModel::setThemeColorPreset,
+            shape = RoundedCornerShape(24.dp),
+        )
+        LanguageCard(shape = RoundedCornerShape(24.dp))
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LanguageCard(shape: RoundedCornerShape) {
     var sheetVisible by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val appLocales = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-    val currentTag = appLocales.substringBefore(',').substringBefore('-').ifBlank { "" }
+    val storedTag = appLocales.substringBefore(',').ifBlank { "" }
+    val currentTag = when (storedTag) {
+        "en" -> "en-US"
+        "hi" -> "hi-IN"
+        else -> storedTag
+    }
 
-    val selectedLabel = when (currentTag) {
-        "en" -> stringResource(R.string.language_english)
-        "hi" -> stringResource(R.string.language_hindi)
-        "mr" -> stringResource(R.string.language_marathi)
-        else -> stringResource(R.string.language_system_default)
+    // Older builds exposed Bengali and Tamil before the country/region picker was introduced.
+    // Return those selections to the device locale instead of leaving a stale unsupported choice.
+    LaunchedEffect(currentTag) {
+        if (currentTag == "mr" || currentTag.startsWith("bn") || currentTag.startsWith("ta")) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+        }
     }
 
     val languages = listOf(
-        LanguageOption("", stringResource(R.string.language_system_default), "system default"),
-        LanguageOption("en", stringResource(R.string.language_english), "english en"),
-        LanguageOption("hi", stringResource(R.string.language_hindi), "hindi हिन्दी"),
-        LanguageOption("mr", stringResource(R.string.language_marathi), "marathi मराठी"),
+        LanguageOption("", stringResource(R.string.language_system_default), "system default device"),
+        LanguageOption("en-US", "English (United States)", "english united states usa us en"),
+        LanguageOption("en-GB", "English (United Kingdom)", "english united kingdom britain uk gb"),
+        LanguageOption("hi-IN", "हिन्दी (भारत)", "hindi india bharat हिन्दी भारत"),
+        LanguageOption("ja-JP", "日本語 (日本)", "japanese japan 日本語 日本"),
+        LanguageOption("de-DE", "Deutsch (Deutschland)", "german germany deutsch deutschland"),
+        LanguageOption("fr-FR", "Français (France)", "french france français"),
+        LanguageOption("es-ES", "Español (España)", "spanish spain español españa"),
+        LanguageOption("pt-BR", "Português (Brasil)", "portuguese brazil português brasil"),
+        LanguageOption("ar-SA", "العربية (السعودية)", "arabic saudi arabia العربية السعودية"),
+        LanguageOption("id-ID", "Bahasa Indonesia (Indonesia)", "indonesian indonesia bahasa"),
+        LanguageOption("ko-KR", "한국어 (대한민국)", "korean south korea 한국어 대한민국"),
+        LanguageOption("ru-RU", "Русский (Россия)", "russian russia русский россия"),
+        LanguageOption("it-IT", "Italiano (Italia)", "italian italy italiano italia"),
+        LanguageOption("tr-TR", "Türkçe (Türkiye)", "turkish turkey türkçe türkiye"),
     )
+    val selectedLabel = languages.firstOrNull { it.tag == currentTag }?.label
+        ?: if (currentTag.isBlank()) stringResource(R.string.language_system_default)
+        else languages.firstOrNull { it.tag.substringBefore('-') == currentTag.substringBefore('-') }?.label
+            ?: stringResource(R.string.language_system_default)
+
     val filteredLanguages = languages.filter {
         searchQuery.isBlank() ||
             it.label.contains(searchQuery, ignoreCase = true) ||
@@ -387,7 +638,7 @@ private fun LanguageCard(shape: RoundedCornerShape) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.size(46.dp),
             ) {
@@ -552,7 +803,7 @@ private fun ProfileDestinationCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.size(46.dp),
             ) {
@@ -578,13 +829,13 @@ private fun ProfileDestinationCard(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun AccessSubpage(
     contentPadding: PaddingValues,
-    onOpenPermissionDetails: () -> Unit,
 ) {
     val context = LocalContext.current
     val status = rememberPermissionStatus()
-    val haptics = LocalHapticFeedback.current
+    var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     val wifiPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { }
@@ -602,13 +853,23 @@ private fun AccessSubpage(
         AccessSection(
             status = status,
             context = context,
-            onOpenPermissionDetails = {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onOpenPermissionDetails()
-            },
+            onOpenPermissionDetails = { showPermissionDetails = true },
             onRequestWifiPermissions = requestWifiPermissions,
         )
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (showPermissionDetails) {
+        ModalBottomSheet(
+            onDismissRequest = { showPermissionDetails = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            PermissionDetailsScreen(
+                contentPadding = PaddingValues(bottom = 28.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 760.dp),
+            )
+        }
     }
 }
 
@@ -624,13 +885,14 @@ private fun TestingTriggersSubpage(contentPadding: PaddingValues) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AboutSubpage(
     contentPadding: PaddingValues,
-    onOpenChangelog: () -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    var showChangelog by rememberSaveable { mutableStateOf(false) }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—"
     }
@@ -645,25 +907,99 @@ private fun AboutSubpage(
     val githubProfileUrl = stringResource(R.string.profile_github_url)
     val coffeeUrl = stringResource(R.string.profile_coffee_url)
     val linkedInUrl = stringResource(R.string.profile_linkedin_url)
+    val releasesUrl = "https://github.com/hustlewithvikram/expressive-island/releases"
+    val issuesUrl = "https://github.com/hustlewithvikram/expressive-island/issues"
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionHeader(title = stringResource(R.string.profile_about_title), description = stringResource(R.string.profile_about_description_extra))
+        SectionHeader(
+            title = stringResource(R.string.profile_about_title),
+            description = stringResource(R.string.profile_about_description_extra),
+        )
+
+        // Version and release notes are the most useful app-level information, so keep them first.
         VersionCard(
             versionName = versionName,
             onClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onOpenChangelog()
+                showChangelog = true
             },
         )
-        GitHubCard(onClick = { openUrl(githubProjectUrl) })
+
+        SectionHeader(title = "Project", description = "Explore the source, releases, and ways to help improve the app")
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            GitHubCard(onClick = { openUrl(githubProjectUrl) }, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+            AboutLinkCard(
+            icon = Icons.Rounded.SystemUpdate,
+            title = "All releases",
+            subtitle = "Browse versions and download release builds",
+            onClick = { openUrl(releasesUrl) },
+            shape = RoundedCornerShape(4.dp),
+        )
+        AboutLinkCard(
+            icon = Icons.Rounded.Info,
+            title = "Report a bug or request a feature",
+            subtitle = "Share feedback on the project's issue tracker",
+            onClick = { openUrl(issuesUrl) },
+            shape = RoundedCornerShape(4.dp),
+        )
+        AboutLinkCard(
+            icon = Icons.Rounded.Coffee,
+            title = "Support the project",
+            subtitle = "Help support ongoing development",
+            onClick = { openUrl(coffeeUrl) },
+            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp, topStart = 4.dp, topEnd = 4.dp),
+        )
+        }
+
+        SectionHeader(title = "Developer", description = "The person behind Expressive Island")
         DevCard(
             onOpenGitHub = { openUrl(githubProfileUrl) },
-            onOpenCoffee = { openUrl(coffeeUrl) },
             onOpenLinkedIn = { openUrl(linkedInUrl) },
         )
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (showChangelog) {
+        ModalBottomSheet(
+            onDismissRequest = { showChangelog = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            dragHandle = {
+                androidx.compose.material3.BottomSheetDefaults.DragHandle()
+            },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "What's new",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Release history and improvements",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.IconButton(onClick = { showChangelog = false }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close changelog")
+                    }
+                }
+                ChangelogScreen(PaddingValues(bottom = 28.dp))
+            }
+        }
     }
 }
 
@@ -988,12 +1324,20 @@ private fun PermissionGroupCard(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(26.dp),
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(42.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
 
             Spacer(
                 modifier = Modifier.width(14.dp),
@@ -1027,10 +1371,10 @@ private fun PermissionGroupCard(
 
             // Explicit action/status affordance restored.
             Surface(
-                modifier = Modifier.clickable(
-                    onClick = onClick,
-                ),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onClick),
+                shape = CircleShape,
                 color = if (granted) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -1344,12 +1688,20 @@ private fun TestCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
 
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(25.dp),
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(42.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
 
             Spacer(
                 modifier = Modifier.width(14.dp),
@@ -1451,44 +1803,103 @@ private fun AppHeader() {
 @Composable
 private fun ThemeCard(
     selected: AppTheme,
+    selectedPreset: ThemeColorPreset,
     onSelect: (AppTheme) -> Unit,
+    onPresetSelect: (ThemeColorPreset) -> Unit,
     shape: RoundedCornerShape,
 ) {
+    val darkPreview = when (selected) {
+        AppTheme.SYSTEM -> isSystemInDarkTheme()
+        AppTheme.LIGHT -> false
+        AppTheme.DARK -> true
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        colors = CardDefaults.cardColors(
-            containerColor =
-                MaterialTheme.colorScheme.surface,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = stringResource(
-                    R.string.profile_theme,
-                ),
+                text = stringResource(R.string.profile_theme),
                 style = MaterialTheme.typography.labelLarge,
             )
-
             ExpressiveSegmentedRow(
-                options = AppTheme.entries.map {
-                    stringResource(
-                        it.labelRes,
-                    )
-                },
+                options = AppTheme.entries.map { stringResource(it.labelRes) },
                 selectedIndex = selected.ordinal,
-                onSelect = {
-                    onSelect(
-                        AppTheme.entries[it],
-                    )
-                },
+                onSelect = { onSelect(AppTheme.entries[it]) },
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Color palette",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Choose coordinated primary and secondary colors",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ThemeColorPreset.entries.forEach { preset ->
+                    val isSelected = selectedPreset == preset
+                    val primary = when {
+                        preset == ThemeColorPreset.SYSTEM -> MaterialTheme.colorScheme.primary
+                        darkPreview -> Color(preset.darkPrimary!!)
+                        else -> Color(preset.lightPrimary!!)
+                    }
+                    val secondary = when {
+                        preset == ThemeColorPreset.SYSTEM -> MaterialTheme.colorScheme.secondary
+                        darkPreview -> Color(preset.darkSecondary!!)
+                        else -> Color(preset.lightSecondary!!)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(18.dp),
+                            )
+                            .clickable { onPresetSelect(preset) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Surface(
+                                modifier = Modifier.size(22.dp),
+                                shape = CircleShape,
+                                color = primary,
+                            ) {}
+                            Surface(
+                                modifier = Modifier.size(22.dp),
+                                shape = CircleShape,
+                                color = secondary,
+                            ) {}
+                        }
+                        Text(
+                            text = preset.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1509,11 +1920,8 @@ private fun VersionCard(
         versionName.contains('-')
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                onClick = onClick,
-            ),
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor =
@@ -1776,14 +2184,12 @@ private fun ExportSettingsCard(
 @Composable
 private fun GitHubCard(
     onClick: () -> Unit,
+    shape: RoundedCornerShape,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                onClick = onClick,
-            ),
-        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor =
                 MaterialTheme.colorScheme.surface,
@@ -1796,16 +2202,20 @@ private fun GitHubCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
 
-            Icon(
-                painter =
-                    painterResource(
-                        R.drawable.ic_github,
-                    ),
-                contentDescription = null,
-                tint =
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(26.dp),
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(42.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_github),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
 
             Spacer(
                 modifier = Modifier.width(20.dp),
@@ -1844,6 +2254,43 @@ private fun GitHubCard(
     }
 }
 
+@Composable
+private fun AboutLinkCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    shape: RoundedCornerShape,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(42.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 // =============================================================================
 // DEVELOPER
 // =============================================================================
@@ -1851,7 +2298,6 @@ private fun GitHubCard(
 @Composable
 private fun DevCard(
     onOpenGitHub: () -> Unit,
-    onOpenCoffee: () -> Unit,
     onOpenLinkedIn: () -> Unit,
 ) {
     Card(
@@ -1948,6 +2394,7 @@ private fun DevCard(
                     ),
                     onClick = onOpenLinkedIn,
                 )
+
             }
         }
     }
@@ -1963,9 +2410,8 @@ private fun DeveloperAction(
     Surface(
         modifier = modifier
             .height(46.dp)
-            .clickable(
-                onClick = onClick,
-            ),
+            .clip(RoundedCornerShape(15.dp))
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         tonalElevation = 0.dp,
@@ -1999,21 +2445,43 @@ private fun DeveloperAction(
 
 @Composable
 private fun DevAvatar() {
+    // Scalloped cookie silhouette inspired by Android's expressive shape family.
+    val cookieShape = remember {
+        GenericShape { size, _ ->
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val radius = minOf(size.width, size.height) * 0.49f
+            val points = 12
+            val vertices = (0 until points).map { i ->
+                val angle = -PI / 2.0 + (2.0 * PI * i / points)
+                val r = radius * if (i % 2 == 0) 1f else 0.91f
+                androidx.compose.ui.geometry.Offset(
+                    cx + (cos(angle) * r).toFloat(),
+                    cy + (sin(angle) * r).toFloat(),
+                )
+            }
+            val firstMid = androidx.compose.ui.geometry.Offset(
+                (vertices.last().x + vertices.first().x) / 2f,
+                (vertices.last().y + vertices.first().y) / 2f,
+            )
+            moveTo(firstMid.x, firstMid.y)
+            vertices.forEachIndexed { index, point ->
+                val next = vertices[(index + 1) % points]
+                quadraticTo(
+                    point.x,
+                    point.y,
+                    (point.x + next.x) / 2f,
+                    (point.y + next.y) / 2f,
+                )
+            }
+            close()
+        }
+    }
     Image(
-        painter =
-            painterResource(
-                R.drawable.dev_avatar,
-            ),
-        contentDescription =
-            stringResource(
-                R.string.dev_card_avatar,
-            ),
+        painter = painterResource(R.drawable.dev_avatar),
+        contentDescription = stringResource(R.string.dev_card_avatar),
         contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .size(112.dp)
-            .clip(
-                RoundedCornerShape(28.dp),
-            ),
+        modifier = Modifier.size(112.dp).clip(cookieShape),
     )
 }
 

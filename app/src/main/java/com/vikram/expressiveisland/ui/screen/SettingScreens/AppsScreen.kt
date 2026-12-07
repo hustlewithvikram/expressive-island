@@ -4,6 +4,7 @@ import com.vikram.expressiveisland.core.IslandPreviewCategory
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +39,6 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -57,11 +58,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +79,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -83,6 +91,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vikram.expressiveisland.R
 import com.vikram.expressiveisland.ui.AppViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -121,6 +133,10 @@ internal fun AppsScreen(
     var sortOrder by rememberSaveable { mutableStateOf(AppSort.A_TO_Z) }
     var sortDialogVisible by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var bulkChangeUndo by remember { mutableStateOf<Set<String>?>(null) }
+    var snackbarTimeout by remember { mutableStateOf<Job?>(null) }
 
     val loaded = apps
     if (loaded == null) {
@@ -133,6 +149,35 @@ internal fun AppsScreen(
             CircularProgressIndicator()
         }
         return
+    }
+
+    fun applyBulkEnabled(enabled: Boolean) {
+        val previous = disabled
+        val visiblePackages = loaded.map { it.packageName }.toSet()
+        bulkChangeUndo = previous
+        viewModel.setDisabledApps(
+            if (enabled) previous - visiblePackages else previous + visiblePackages,
+        )
+        snackbarTimeout?.cancel()
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val timeout = launch {
+                delay(3_000)
+                snackbarHostState.currentSnackbarData?.dismiss()
+            }
+            snackbarTimeout = timeout
+            val result = snackbarHostState.showSnackbar(
+                message = if (enabled) "All apps enabled" else "All apps disabled",
+                actionLabel = "UNDO",
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite,
+            )
+            timeout.cancel()
+            if (result == SnackbarResult.ActionPerformed) {
+                bulkChangeUndo?.let(viewModel::setDisabledApps)
+            }
+            bulkChangeUndo = null
+        }
     }
 
     val filtered = remember(loaded, query, filter, sortOrder, disabled, normalOnly) {
@@ -151,6 +196,8 @@ internal fun AppsScreen(
                 AppFilter.ENABLED -> isEnabled
                 AppFilter.DISABLED -> !isEnabled
                 AppFilter.NORMAL_ONLY -> isNormalOnly
+                AppFilter.USER -> !app.isSystemApp
+                AppFilter.SYSTEM -> app.isSystemApp
             }
 
             matchesQuery && matchesFilter
@@ -159,12 +206,18 @@ internal fun AppsScreen(
         when (sortOrder) {
             AppSort.A_TO_Z -> matching.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
             AppSort.Z_TO_A -> matching.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.label })
+            AppSort.RECENTLY_INSTALLED -> matching.sortedByDescending { it.firstInstallTime }
+            AppSort.RECENTLY_UPDATED -> matching.sortedByDescending { it.lastUpdateTime }
+            AppSort.PACKAGE_A_TO_Z -> matching.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.packageName })
+            AppSort.ENABLED_FIRST -> matching.sortedBy { it.packageName in disabled }
+            AppSort.DISABLED_FIRST -> matching.sortedByDescending { it.packageName in disabled }
         }
     }
     val allEnabled = loaded.isNotEmpty() && loaded.all { it.packageName !in disabled }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
@@ -285,7 +338,7 @@ internal fun AppsScreen(
                         }
                         Switch(
                             checked = allEnabled,
-                            onCheckedChange = { enable -> loaded.forEach { viewModel.setAppEnabled(it.packageName, enable) } },
+                            onCheckedChange = { enable -> applyBulkEnabled(enable) },
                         )
                     }
                 }
@@ -354,9 +407,15 @@ internal fun AppsScreen(
             }
         }
 
-        items(filtered, key = { app -> app.packageName }) { app ->
+        itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
             AppCard(
                 app = app,
+                shape = when {
+                    filtered.size == 1 -> RoundedCornerShape(22.dp)
+                    index == 0 -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+                    index == filtered.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+                    else -> RoundedCornerShape(6.dp)
+                },
                 enabled = app.packageName !in disabled,
                 normalOnly = app.packageName in normalOnly,
                 expanded = expandedPackage == app.packageName,
@@ -370,6 +429,32 @@ internal fun AppsScreen(
         }
     }
 
+    SnackbarHost(
+        hostState = snackbarHostState,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .pointerInput(Unit) {
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                    onDragEnd = {
+                        if (abs(totalDrag) > 64f) snackbarHostState.currentSnackbarData?.dismiss()
+                        totalDrag = 0f
+                    },
+                    onDragCancel = { totalDrag = 0f },
+                )
+            },
+    ) { data ->
+        Snackbar(
+            snackbarData = data,
+            actionColor = MaterialTheme.colorScheme.inversePrimary,
+            containerColor = MaterialTheme.colorScheme.inverseSurface,
+            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        )
+    }
+    }
+
     if (sortDialogVisible) {
         AlertDialog(
             onDismissRequest = { sortDialogVisible = false },
@@ -379,18 +464,6 @@ internal fun AppsScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(stringResource(R.string.apps_show_apps), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    AppFilter.entries.forEach { option ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .clickable { filter = option }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(option.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            if (filter == option) Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.apps_selected), tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    HorizontalDivider()
                     Text(stringResource(R.string.apps_sort_by), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     AppSort.entries.forEach { option ->
                         Row(
@@ -431,12 +504,19 @@ private enum class AppFilter(val label: String) {
     ALL("All"),
     ENABLED("Enabled"),
     DISABLED("Disabled"),
-    NORMAL_ONLY("Normal only")
+    NORMAL_ONLY("Normal only"),
+    USER("Downloaded"),
+    SYSTEM("System"),
 }
 
 private enum class AppSort(val label: String) {
-    A_TO_Z("A–Z"),
-    Z_TO_A("Z–A"),
+    A_TO_Z("Name: A–Z"),
+    Z_TO_A("Name: Z–A"),
+    RECENTLY_INSTALLED("Recently installed"),
+    RECENTLY_UPDATED("Recently updated"),
+    PACKAGE_A_TO_Z("Package name"),
+    ENABLED_FIRST("Enabled first"),
+    DISABLED_FIRST("Disabled first"),
 }
 
 /**
@@ -447,6 +527,7 @@ private enum class AppSort(val label: String) {
 @Composable
 private fun AppCard(
     app: InstalledApp,
+    shape: Shape,
     enabled: Boolean,
     normalOnly: Boolean,
     expanded: Boolean,
@@ -461,7 +542,7 @@ private fun AppCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
         ),
@@ -470,6 +551,7 @@ private fun AppCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(shape)
                     .clickable(onClick = onExpandToggle)
                     .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -657,6 +739,9 @@ internal fun AppIcon(packageName: String) {
 internal data class InstalledApp(
     val packageName: String,
     val label: String,
+    val firstInstallTime: Long = 0L,
+    val lastUpdateTime: Long = 0L,
+    val isSystemApp: Boolean = false,
 )
 
 /**
@@ -681,7 +766,16 @@ internal fun loadLaunchableApps(context: Context): List<InstalledApp> {
         .map { it.activityInfo.applicationInfo }
         .filter { it.packageName != context.packageName }
         .distinctBy { it.packageName }
-        .map { InstalledApp(it.packageName, pm.getApplicationLabel(it).toString()) }
+        .map { appInfo ->
+            val packageInfo = runCatching { pm.getPackageInfo(appInfo.packageName, 0) }.getOrNull()
+            InstalledApp(
+                packageName = appInfo.packageName,
+                label = pm.getApplicationLabel(appInfo).toString(),
+                firstInstallTime = packageInfo?.firstInstallTime ?: 0L,
+                lastUpdateTime = packageInfo?.lastUpdateTime ?: 0L,
+                isSystemApp = appInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+            )
+        }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
         .toList()
 }

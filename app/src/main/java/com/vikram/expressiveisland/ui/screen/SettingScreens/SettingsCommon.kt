@@ -71,7 +71,10 @@ import com.vikram.expressiveisland.overlay.island.IslandPreview
  * settings page. It collapses with the same state as the real island (including swipe-up collapse).
  */
 @Composable
-internal fun IslandPreviewSpacer(extraHeightDp: Int = 0) {
+internal fun IslandPreviewSpacer(
+    extraHeightDp: Int = 0,
+    stableReservation: Boolean = false,
+) {
     val expanded = IslandPreviewBus.expandedPreview.collectAsState().value
     val active = IslandPreviewBus.active.collectAsState().value
     val islandHeightDp = IslandPreviewBus.previewHeightDp.collectAsState().value
@@ -79,13 +82,17 @@ internal fun IslandPreviewSpacer(extraHeightDp: Int = 0) {
     // island animates independently above this screen; following its expanded/collapsed state
     // here makes every animation tick relayout the settings page and causes visible vertical jitter.
     val islandReservation = if (active) (islandHeightDp * 1.1f).dp else 0.dp
-    // The measured preview height can be zero on first composition. Use a known minimum for
-    // taller dynamic tiles, but never add it on top of an already measured window height.
-    val minimumReservation = if (active) extraHeightDp.dp else 0.dp
+    // Tile editors can opt into a fixed reservation when the preview intentionally changes
+    // between compact and expanded geometries; this prevents every tab switch moving the form.
+    val reservation = if (!active) 0.dp else if (stableReservation) {
+        extraHeightDp.dp
+    } else {
+        maxOf(islandReservation, extraHeightDp.dp)
+    }
     Spacer(
         modifier = Modifier
             .fillMaxWidth()
-            .height(maxOf(islandReservation, minimumReservation)),
+            .height(reservation),
     )
 }
 

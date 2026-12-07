@@ -43,6 +43,10 @@ class AppPreferences(private val context: Context) : JsonSerializable {
         prefs[DISABLED_KEY] = if (enabled) current - packageName else current + packageName
     }
 
+    suspend fun setDisabledPackages(packages: Set<String>) = context.perAppDataStore.edit { prefs ->
+        prefs[DISABLED_KEY] = packages
+    }
+
     suspend fun setNormalOnly(packageName: String, normalOnly: Boolean) = context.perAppDataStore.edit { prefs ->
         val current = prefs[NORMAL_ONLY_KEY].orEmpty()
         prefs[NORMAL_ONLY_KEY] = if (normalOnly) current + packageName else current - packageName

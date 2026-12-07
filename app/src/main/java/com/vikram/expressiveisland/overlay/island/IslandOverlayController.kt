@@ -52,6 +52,7 @@ import com.vikram.expressiveisland.core.OnCallBus
 import com.vikram.expressiveisland.core.OnCall
 import com.vikram.expressiveisland.core.RunningTimerBus
 import com.vikram.expressiveisland.core.SystemEventType
+import com.vikram.expressiveisland.core.TorchStateBus
 import com.vikram.expressiveisland.data.AppPreferences
 import com.vikram.expressiveisland.data.AppearancePreferences
 import com.vikram.expressiveisland.data.AppearanceSettings
@@ -88,6 +89,8 @@ import com.vikram.expressiveisland.data.PhoneTilePreferences
 import com.vikram.expressiveisland.data.PhoneTileSettings
 import com.vikram.expressiveisland.data.TimerTilePreferences
 import com.vikram.expressiveisland.data.TimerTileSettings
+import com.vikram.expressiveisland.data.TorchTilePreferences
+import com.vikram.expressiveisland.data.TorchTileSettings
 import com.vikram.expressiveisland.data.asCallCutout
 import com.vikram.expressiveisland.data.PermissionDotColors
 import com.vikram.expressiveisland.data.PermissionDotPosition
@@ -185,6 +188,7 @@ class IslandOverlayController(private val context: Context) {
     private val appearancePreferences = AppearancePreferences(context)
     private val eventPreferences = EventPreferences(context)
     private val dynamicTilePreferences = DynamicTilePreferences(context)
+    private val torchTilePreferences = TorchTilePreferences(context)
     private val downloadTilePreferences = DownloadTilePreferences(context)
     private val musicTilePreferences = MusicTilePreferences(context)
     private val phoneTilePreferences = PhoneTilePreferences(context)
@@ -230,6 +234,8 @@ class IslandOverlayController(private val context: Context) {
     // never extend to the configured maximum when the actual chat is shorter.
     private var assistantContentHeightEventId: Long? = null
     private var assistantContentHeightDp: Int = 0
+    private var callContentHeightEventId: Long? = null
+    private var callContentHeightDp: Int = 0
 
     // One visible satellite plus a queue for other active persistent tiles.
     private val satelliteEvent = MutableStateFlow<IslandEvent?>(null)
@@ -321,6 +327,9 @@ class IslandOverlayController(private val context: Context) {
     private var lastDownloadEvent: IslandEvent? = null
     private var assistantActive = false
     private var lastAssistantEvent: IslandEvent? = null
+    private var lastTorchEvent: IslandEvent? = null
+    private var torchTileSettings = TorchTileSettings()
+    private var torchTimeoutJob: Job? = null
 
     // Settings preview presentation is centralised in PreviewRenderer. Notification-related
     // settings use a real notification-shaped event so icon mode, stroke, app header, timestamp,
@@ -525,6 +534,8 @@ class IslandOverlayController(private val context: Context) {
         observeEventDynamicColorRole()
         observeEventDynamicColorOpacity()
         observeTilePreferences()
+        observeTorchState()
+        observeTorchTileSettings()
         observeAppPreferences()
         observePermissionDotSettings()
         observeMusicSettings()
@@ -683,6 +694,13 @@ class IslandOverlayController(private val context: Context) {
             downloadActive && lastDownloadEvent != null && isPersistentTileActive(lastDownloadEvent!!) -> {
                 dismissJob?.cancel()
                 currentEvent.value = lastDownloadEvent
+            }
+
+            lastTorchEvent != null && isPersistentTileActive(lastTorchEvent!!) -> {
+                dismissJob?.cancel()
+                currentSystemEventType = null
+                expanded = false
+                currentEvent.value = lastTorchEvent
             }
 
             savedEventBeforeHide != null -> {
@@ -1014,6 +1032,15 @@ class IslandOverlayController(private val context: Context) {
                                 if (expanded && currentEvent.value?.id == eventId) syncWindowSize()
                             }
                         },
+                        onCallContentHeightChanged = { eventId, heightDp ->
+                            if (heightDp > 0 &&
+                                (callContentHeightEventId != eventId || callContentHeightDp != heightDp)
+                            ) {
+                                callContentHeightEventId = eventId
+                                callContentHeightDp = heightDp
+                                if (expanded && currentEvent.value?.id == eventId) syncWindowSize()
+                            }
+                        },
                         onActivate = ::onActivate,
                         onAction = ::onAction,
                         onReply = ::onReply,
@@ -1086,6 +1113,7 @@ class IslandOverlayController(private val context: Context) {
             } else if (it.cutoutEnabled && !previewPinned && currentEvent.value == null) {
                 restoreActiveState()
             }
+            if (it.cutoutEnabled) syncTorchTile(TorchStateBus.state.value)
             refreshPinnedPreview()
             refreshPreviewSatellite()
             replayAnimationPreview()
@@ -1138,6 +1166,127 @@ class IslandOverlayController(private val context: Context) {
             tileEnabled = enabled + (DynamicTile.PHONE to phoneSettings.anyCallStateEnabled)
             pruneSatellite()
             handleTileAvailabilityChanged()
+            syncTorchTile(TorchStateBus.state.value)
+        }
+    }
+
+    private fun observeTorchState() = scope.launch {
+        TorchStateBus.state.collect { state -> syncTorchTile(state) }
+    }
+
+    private fun observeTorchTileSettings() = scope.launch {
+        torchTilePreferences.settings.collect { settings ->
+            torchTileSettings = settings
+            syncTorchTile(TorchStateBus.state.value)
+        }
+    }
+
+    private fun removeTorchTile() {
+        torchTimeoutJob?.cancel()
+        torchTimeoutJob = null
+        lastTorchEvent = null
+        waitingSatelliteEvents.removeAll { it.event.torchTile }
+        if (satelliteEvent.value?.torchTile == true) clearSatellite(promoteWaiting = true)
+        if (currentEvent.value?.torchTile == true && !previewPinned) {
+            dismissJob?.cancel()
+            currentDeadlineMs = null
+            currentEvent.value = null
+            currentSystemEventType = null
+            expanded = false
+            restoreActiveState()
+            syncWindowSize()
+        }
+    }
+
+    private fun armTorchTimeout(event: IslandEvent) {
+        torchTimeoutJob?.cancel()
+        val seconds = torchTileSettings.timeoutSeconds
+        // Always on is the pinned mode. With it disabled, an active Torch pill is transient.
+        if (torchTileSettings.alwaysOn || seconds <= 0) return
+        if (currentEvent.value?.torchTile != true && satelliteEvent.value?.torchTile != true) return
+        torchTimeoutJob = scope.launch {
+            delay(seconds * 1_000L)
+            if (lastTorchEvent?.id != event.id) return@launch
+            removeTorchTile()
+            restoreActiveState()
+            syncWindowSize()
+        }
+    }
+
+    /**
+     * The Torch tile represents availability of the control, not whether the flash is currently
+     * lit. It therefore remains active in the OFF state and is refreshed in-place as hardware
+     * state/strength changes. Existing collapsed-pill rendering is intentionally untouched.
+     */
+    private fun syncTorchTile(state: com.vikram.expressiveisland.core.TorchState) {
+        if (tileEnabled[DynamicTile.TORCH] == false ||
+            !behaviourState.value.cutoutEnabled ||
+            !state.isOn
+        ) {
+            removeTorchTile()
+            return
+        }
+        torchTimeoutJob?.cancel()
+        torchTimeoutJob = null
+
+        val eventType = if (state.isOn) SystemEventType.FLASHLIGHT_ENABLED else SystemEventType.FLASHLIGHT_DISABLED
+        val event = resolver.resolve(
+            CutoutSignal.System(eventType),
+            customIcons,
+            musicSettings,
+            phoneSettings,
+            timerSettings,
+            assistantSettings,
+            eventDynamicColor,
+            eventDynamicColorRole,
+            eventDynamicColorOpacity,
+            eventAnimatedIcons,
+            eventAnimatedIconLoops,
+            eventColors,
+            appearanceState.value.preferDynamicIconColor,
+            behaviourState.value.notificationIconMode,
+            behaviourState.value.notificationIconShape,
+            downloadSettings = downloadSettings,
+        ).copy(
+            id = lastTorchEvent?.id ?: SystemClock.uptimeMillis(),
+            label = context.getString(R.string.tile_torch),
+            detail = if (state.isOn) "Flashlight is on" else "Flashlight is off",
+            initiallyExpanded = false,
+            systemEventType = null,
+            torchTile = true,
+        )
+        lastTorchEvent = event
+
+        when {
+            currentEvent.value?.torchTile == true -> {
+                val updated = event.copy(id = currentEvent.value!!.id)
+                currentEvent.value = updated
+                armTorchTimeout(updated)
+            }
+            satelliteEvent.value?.torchTile == true -> {
+                val updated = event.copy(id = satelliteEvent.value!!.id)
+                satelliteEvent.value = updated
+                armTorchTimeout(updated)
+            }
+            waitingSatelliteEvents.any { it.event.torchTile } -> {
+                val index = waitingSatelliteEvents.indexOfFirst { it.event.torchTile }
+                waitingSatelliteEvents[index] = waitingSatelliteEvents[index].copy(event = event.copy(id = waitingSatelliteEvents[index].event.id))
+            }
+            currentEvent.value == null && !previewPinned -> {
+                dismissJob?.cancel()
+                currentDeadlineMs = null
+                currentSystemEventType = null
+                expanded = false
+                currentEvent.value = event
+                armTorchTimeout(event)
+                syncWindowSize()
+            }
+            satelliteEvent.value == null && currentEvent.value?.let { satelliteAllowed(it, event) } == true -> {
+                parkInSatellite(event, null)
+                armTorchTimeout(event)
+                syncWindowSize()
+            }
+            else -> enqueueWaitingSatellite(event, null)
         }
     }
 
@@ -1451,7 +1600,8 @@ class IslandOverlayController(private val context: Context) {
 
     /** Any live tile (music, a call, a running timer, or assistant) is currently pinned up. */
     private fun isPinnedLiveTile(): Boolean =
-        isPinnedMusic() || isPinnedCall() || isPinnedTimer() || isPinnedDownload() || isPinnedAssistant()
+        isPinnedMusic() || isPinnedCall() || isPinnedTimer() || isPinnedDownload() || isPinnedAssistant() ||
+            (currentEvent.value?.torchTile == true && torchTileSettings.alwaysOn)
 
     private fun observeLayout() = scope.launch {
         layoutPreferences.layout.collect { layout ->
@@ -1800,7 +1950,8 @@ class IslandOverlayController(private val context: Context) {
                 (a.timer != null && b.timer != null) ||
                 (a.download != null && b.download != null) ||
                 (a.call != null && b.call != null) ||
-                (a.assistant != null && b.assistant != null)
+                (a.assistant != null && b.assistant != null) ||
+                (a.torchTile && b.torchTile)
 
     private fun satelliteFitsWidth(): Boolean {
         if (currentOrientation == Configuration.ORIENTATION_LANDSCAPE) return false
@@ -1827,6 +1978,7 @@ class IslandOverlayController(private val context: Context) {
         satelliteEvent.value = shown
         satelliteDeadlineMs = if (sameVisible) previousDeadline else deadlineMs
         armSatelliteDeadline(shown, satelliteDeadlineMs)
+        if (shown.torchTile) armTorchTimeout(shown)
     }
 
     private fun armSatelliteDeadline(event: IslandEvent, deadlineMs: Long?) {
@@ -1842,7 +1994,7 @@ class IslandOverlayController(private val context: Context) {
 
     private fun isPersistentTileEvent(event: IslandEvent): Boolean =
         event.media != null || event.call != null || event.timer != null || event.download != null ||
-                event.assistant?.interactivePanel == true
+                event.assistant?.interactivePanel == true || event.torchTile
 
     private fun isSameActivity(a: IslandEvent, b: IslandEvent): Boolean =
         a.id == b.id || isSameTile(a, b) ||
@@ -1866,6 +2018,7 @@ class IslandOverlayController(private val context: Context) {
             event.timer != null -> timerActive && tileEnabled[DynamicTile.TIMER] != false
             event.download != null -> downloadActive && tileEnabled[DynamicTile.DOWNLOAD] != false
             event.assistant?.interactivePanel == true -> assistantActive && tileEnabled[DynamicTile.ASSISTANT] != false
+            event.torchTile -> tileEnabled[DynamicTile.TORCH] != false
             else -> false
         }
     }
@@ -2040,7 +2193,7 @@ class IslandOverlayController(private val context: Context) {
                     // Match the pill's name-driven width so the trailing call button(s) stay tappable:
                     // one for a connected call's hang-up, two for a one-line incoming's decline + answer.
                     val trailingButtons = when {
-                        !(event.call.showActions && event.actions.isNotEmpty()) -> 0
+                        !(event.call.miniShowActions && event.actions.isNotEmpty()) -> 0
                         incoming -> 2
                         else -> 1
                     }
@@ -2067,6 +2220,32 @@ class IslandOverlayController(private val context: Context) {
      */
     private fun currentHeightBonusDp(expanded: Boolean): Int {
         val event = currentEvent.value
+        val callState = OnCallBus.state.value
+        val isIncomingCall = event?.call != null && if (previewPinned && event.id == -1L) {
+            previewContent.detail.contains("Incoming", ignoreCase = true)
+        } else {
+            callState?.ongoing == false && callState?.outgoing != true
+        }
+        // The torch has a dedicated expanded control surface with a switch and slider.
+        // Reserve the same extra height in the actual overlay window and touch region as the
+        // Compose island uses; otherwise the slider is clipped by the smaller host window.
+        if (
+            expanded && (
+                event?.torchTile == true ||
+                event?.systemEventType == SystemEventType.FLASHLIGHT_ENABLED ||
+                event?.systemEventType == SystemEventType.FLASHLIGHT_DISABLED
+            )
+        ) {
+            return 100
+        }
+        // Incoming calls use their own two-button layout and fixed incoming-height formula.
+        // Only outgoing/connected calls use the measured controls layout height.
+        if (
+            expanded && event?.call != null && !isIncomingCall &&
+            callContentHeightEventId == event.id && callContentHeightDp > 0
+        ) {
+            return (callContentHeightDp - layoutState.value.expanded.heightDp).coerceAtLeast(0)
+        }
         if (expanded && event?.assistant != null && event.assistant.displayAnswerInCutout) {
             val maxCutoutDp = (displayHeightDp * event.assistant.maxCutoutHeightPercent / 100)
             // Start with the configured maximum so Compose can measure the full chat content;
@@ -2091,39 +2270,27 @@ class IslandOverlayController(private val context: Context) {
         }
     }
 
-    /** Whether the shown event is an incoming call rendered in the taller two-row layout. */
-    private fun isTwoRowCall(): Boolean {
-        val event = currentEvent.value ?: return false
-        val call = event.call ?: return false
-        val incoming = if (previewPinned && event.id == -1L) {
-            previewContent.detail.contains("Incoming", ignoreCase = true)
-        } else {
-            OnCallBus.state.value?.ongoing == false
-        }
-        return incoming && !isMiniCall(event) &&
-            call.incomingExpandedLayout && call.showActions && event.actions.isNotEmpty()
-    }
+    /** Incoming calls no longer use a third, intermediate layout while collapsed. */
+    private fun isTwoRowCall(): Boolean = false
 
-    /** Whether this event is configured as a compact pill for its current call phase. */
-    private fun isMiniCall(event: IslandEvent): Boolean {
-        val call = event.call ?: return false
-        val isPreview = previewPinned && event.id == -1L
-        val previewIncoming = isPreview && previewContent.detail.contains("Incoming", ignoreCase = true)
-        val previewOutgoing = isPreview && previewContent.detail.contains("Outgoing", ignoreCase = true)
-        val liveCall = OnCallBus.state.value
-        return when {
-            previewIncoming || (!isPreview && liveCall?.ongoing == false && liveCall?.outgoing != true) ->
-                call.incomingMiniCall
-            previewOutgoing || (!isPreview && liveCall?.outgoing == true) ->
-                call.outgoingMiniCall
-            else -> call.ongoingMiniCall
-        }
-    }
+    /** Every call collapses to the dedicated mini pill; expanded content is handled separately. */
+    private fun isMiniCall(event: IslandEvent): Boolean = event.call != null
 
     /** The extra height the expanded island claims for its bottom control row, mirroring the composable. */
     private fun expandedActionsBonusDp(): Int {
         val event = currentEvent.value
         if (event?.call != null) {
+            val incoming = if (previewPinned && event.id == -1L) {
+                previewContent.detail.contains("Incoming", ignoreCase = true)
+            } else {
+                OnCallBus.state.value?.ongoing == false &&
+                    OnCallBus.state.value?.outgoing != true
+            }
+            if (incoming) {
+                // Incoming expanded content has one dedicated Answer / Decline row, not the
+                // connected-call mute/speaker controls plus Hang up row.
+                return if (event.call.showActions && event.actions.isNotEmpty()) callIncomingExtraDp() else 0
+            }
             val hasHangUp = event.call.showActions &&
                 event.actions.any { it.destructive || !it.answer }
             return callExpandedExtraDp(hasHangUp)
@@ -2235,7 +2402,17 @@ class IslandOverlayController(private val context: Context) {
             }
 
             // Skip system events the user disabled for the pill.
-            if (signal is CutoutSignal.System && eventEnabled[signal.type] == false) return@collect
+            if (signal is CutoutSignal.System && !signal.isTest &&
+                signal.type in setOf(SystemEventType.FLASHLIGHT_ENABLED, SystemEventType.FLASHLIGHT_DISABLED) &&
+                tileEnabled[DynamicTile.TORCH] == false
+            ) return@collect
+            // When the tile is enabled, its live ON state is rendered by syncTorchTile().
+            // OFF is always a short, dismissible system event — AOD must never pin it.
+            if (signal is CutoutSignal.System && !signal.isTest &&
+                signal.type == SystemEventType.FLASHLIGHT_ENABLED &&
+                tileEnabled[DynamicTile.TORCH] != false
+            ) return@collect
+            if (signal is CutoutSignal.System && !signal.isTest && eventEnabled[signal.type] == false) return@collect
             // Skip now-playing media when the music tile is turned off.
             if (signal is CutoutSignal.Music && tileEnabled[DynamicTile.MUSIC] == false) return@collect
             // Skip the current call when the phone tile is turned off.
@@ -2304,7 +2481,7 @@ class IslandOverlayController(private val context: Context) {
             // Reuse IslandEvent.normalOnly so DynamicIsland suppresses both its expanded surface
             // and tap-to-expand handling, exactly like Apps > Normal only.
             val isPillOnlySystemEvent =
-                (signal as? CutoutSignal.System)?.type in PILL_ONLY_SYSTEM_EVENTS
+                (signal as? CutoutSignal.System)?.let { !it.isTest && it.type in PILL_ONLY_SYSTEM_EVENTS } == true
             val normalOnly = signal.sourcePackage() in normalOnlyApps || isPillOnlySystemEvent
             val autoExpand = if (isNoExpandLandscape || normalOnly) false else rawAutoExpand
 
@@ -3097,11 +3274,22 @@ class IslandOverlayController(private val context: Context) {
      * interruption clears (which read as laggy). Re-checks playback after the delay in case it ended.
      */
     private fun dismissIsland(disposition: NotificationDisposition = NotificationDisposition.RELEASE) {
+        val event = currentEvent.value
+        // A persistent Torch tile behaves like an AOD surface: a dismiss gesture collapses it,
+        // but cannot remove it while its persistence mode is active.
+        if (event?.torchTile == true && torchTileSettings.alwaysOn) {
+            dismissJob?.cancel()
+            restoreSlotsOnCollapse = false
+            forcedExpanded.value = false
+            expanded = false
+            currentEvent.value = event.copy(initiallyExpanded = false)
+            syncWindowSize()
+            return
+        }
         dismissJob?.cancel()
         restoreSlotsOnCollapse = false
         forcedExpanded.value = null
         expanded = false
-        val event = currentEvent.value
         val notificationKey = event?.notificationKey
         if (notificationKey != null) {
             when (disposition) {
@@ -3144,15 +3332,22 @@ class IslandOverlayController(private val context: Context) {
      * clear the island. A live call takes precedence over music. Each returns its pill only when the
      * hidden event wasn't a live pill itself, that tile is still live, and the tile is enabled.
      */
-    private fun livePillToReturnTo(): IslandEvent? =
-        callPillToReturnTo() ?: musicPillToReturnTo() ?: timerPillToReturnTo() ?: downloadPillToReturnTo()
+    private fun livePillToReturnTo(): IslandEvent? {
+        callPillToReturnTo()?.let { return it }
+        musicPillToReturnTo()?.let { return it }
+        timerPillToReturnTo()?.let { return it }
+        downloadPillToReturnTo()?.let { return it }
+        val torch = lastTorchEvent?.takeIf { isPersistentTileActive(it) && !showingLiveTile() }
+        if (torch != null) waitingSatelliteEvents.removeAll { it.event.torchTile }
+        return torch?.copy(initiallyExpanded = false)
+    }
 
     /** True while the shown event is itself a live tile (so we never "return" on top of one). */
     private fun showingLiveTile(): Boolean =
         isLiveTileEvent(currentEvent.value) || isLiveTileEvent(satelliteEvent.value)
 
     private fun isLiveTileEvent(event: IslandEvent?): Boolean = event?.let {
-        it.media != null || it.call != null || it.timer != null || it.download != null || it.assistant?.interactivePanel == true
+        it.media != null || it.call != null || it.timer != null || it.download != null || it.assistant?.interactivePanel == true || it.torchTile
     } == true
 
     /**
@@ -3244,7 +3439,17 @@ class IslandOverlayController(private val context: Context) {
         // or replace the event that won that race.
         val scheduledEventId = currentEvent.value?.id ?: return
         // A system event with its own duration override wins; everything else uses the global normal.
+        if (currentSystemEventType == SystemEventType.FLASHLIGHT_DISABLED) {
+            // The OFF transition is never a live tile; always dismiss it after three seconds.
+        } else if (currentSystemEventType == SystemEventType.FLASHLIGHT_ENABLED &&
+            !torchTileSettings.alwaysOn && torchTileSettings.timeoutSeconds <= 0
+        ) {
+            return
+        }
         val seconds = when {
+            currentSystemEventType == SystemEventType.FLASHLIGHT_DISABLED -> 3
+            currentSystemEventType == SystemEventType.FLASHLIGHT_ENABLED && !torchTileSettings.alwaysOn ->
+                torchTileSettings.timeoutSeconds
             currentEvent.value?.assistant?.interactivePanel == true &&
                 assistantSettings.activationMode == com.vikram.expressiveisland.data.AssistantActivationMode.MANUAL ->
                 assistantSettings.manualPillToHiddenTimeoutSeconds
@@ -3269,6 +3474,10 @@ class IslandOverlayController(private val context: Context) {
             ) {
                 assistantActive = false
                 lastAssistantEvent = null
+            }
+            if (currentEvent.value?.torchTile == true && torchTileSettings.timeoutSeconds > 0) {
+                lastTorchEvent = null
+                waitingSatelliteEvents.removeAll { it.event.torchTile }
             }
             val livePill = livePillToReturnTo()
             when {

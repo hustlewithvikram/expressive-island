@@ -29,7 +29,7 @@ import com.vikram.expressiveisland.core.OnCallBus
 object TestCaller {
 
     /** Which flavour of fake call a tester button starts. */
-    enum class Kind { CONNECTED, INCOMING }
+    enum class Kind { CONNECTED, INCOMING, OUTGOING }
 
     /** A caller cycled onto the fake call; [number] is null for an unknown caller shown by number. */
     private data class Caller(val label: String, val number: String?)
@@ -51,6 +51,7 @@ object TestCaller {
         when (kind) {
             Kind.CONNECTED -> startConnected(context, caller)
             Kind.INCOMING -> startIncoming(context, caller)
+            Kind.OUTGOING -> startOutgoing(context, caller)
         }
     }
 
@@ -77,6 +78,34 @@ object TestCaller {
                     ),
                 ),
                 ongoing = true,
+            ),
+        )
+    }
+
+    /** An outgoing call still dialing: validates the outgoing mini-pill avatar/notch/action layout. */
+    private fun startOutgoing(context: Context, caller: Caller) {
+        OnCallBus.update(
+            OnCall(
+                callerLabel = caller.label,
+                callerNumber = caller.number,
+                photo = null,
+                startTimeMs = null,
+                ongoing = false,
+                packageName = context.packageName,
+                outgoing = true,
+            ),
+        )
+        IslandEventBus.emit(
+            CutoutSignal.Call(
+                packageName = context.packageName,
+                callerLabel = caller.label,
+                actions = listOf(
+                    CutoutSignal.Notification.Action(
+                        title = context.getString(R.string.test_call_hang_up),
+                        intent = broadcast(context, REQUEST_END, TestCallReceiver.ACTION_END),
+                    ),
+                ),
+                ongoing = false,
             ),
         )
     }
