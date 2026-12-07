@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
@@ -186,7 +185,7 @@ internal fun ShowsWhenEmptyScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Smart widgets", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Add only the information you need. Tap a widget to configure it; each item keeps its own settings when reordered.",
+                    "Add widgets to either side. Tap to configure; hold the || grip and drag to reorder. Keep the pill uncluttered by choosing only what fits.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -386,6 +385,10 @@ internal fun ShowsWhenEmptyScreen(
                                 customText = it.take(64)
                                 updateWidget(editing.copy(text = customText))
                             }, label = { Text("Text") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            Text("Text size · ${editing.sizeSp} sp", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = editing.sizeSp.toFloat(), onValueChange = {
+                                updateWidget(editing.copy(sizeSp = it.toInt()))
+                            }, valueRange = 8f..24f, steps = 15)
                             SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Bold text",
                                 description = "Use a stronger text weight", checked = editing.bold,
                                 onCheckedChange = { updateWidget(editing.copy(bold = it)) })
