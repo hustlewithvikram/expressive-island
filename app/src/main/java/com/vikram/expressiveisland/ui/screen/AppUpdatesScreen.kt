@@ -78,7 +78,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
                 latest = withContext(Dispatchers.IO) { fetchUpdate(isDebug) }
                 val latestInfo = latest
                 if (latestInfo?.apkUrl.isNullOrBlank()) error = "No APK is attached to the latest $channel build."
-                else if (latestInfo != null && (latestInfo.version == installedVersion.removeSuffix("-debug") || isSameBuild(latestInfo, installedRunId, installedCommit))) error = "You are already running the latest $channel version (${latestInfo.version})."
+                else if (latestInfo != null && (if (isDebug) isSameBuild(latestInfo, installedRunId, installedCommit) else compareVersions(latestInfo.version, installedVersion) <= 0)) error = "You are already running the latest $channel version (${latestInfo.version})."
                 else if (apk != null && latestInfo != null && downloadedUpdate != null && isSameBuild(latestInfo, downloadedUpdate!!.runId, downloadedUpdate!!.commit)) error = "The latest update is downloaded and ready to install."
                 else if (apk != null) error = "A newer build is available. Download it to replace the saved APK."
             } catch (e: Exception) {
@@ -281,7 +281,10 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         }
     }
 
-    val latestDiffersFromInstalled = latest?.let { info -> info.version != installedVersion.removeSuffix("-debug") && !isSameBuild(info, installedRunId, installedCommit) } == true
+    val latestDiffersFromInstalled = latest?.let { info ->
+        if (isDebug) !isSameBuild(info, installedRunId, installedCommit)
+        else compareVersions(info.version, installedVersion) > 0
+    } == true
     val latestDiffersFromDownloaded = latest?.let { info ->
         downloadedUpdate == null || !isSameBuild(info, downloadedUpdate!!.runId, downloadedUpdate!!.commit)
     } == true
@@ -826,6 +829,16 @@ private fun BuildDetail(label: String, value: String) {
     }
 }
 
+private fun compareVersions(left: String, right: String): Int {
+    val leftParts = Regex("\\d+").findAll(left).mapNotNull { it.value.toIntOrNull() }.toList()
+    val rightParts = Regex("\\d+").findAll(right).mapNotNull { it.value.toIntOrNull() }.toList()
+    if (leftParts.isEmpty() || rightParts.isEmpty()) return 0
+    for (index in 0 until maxOf(leftParts.size, rightParts.size)) {
+        val comparison = (leftParts.getOrNull(index) ?: 0).compareTo(rightParts.getOrNull(index) ?: 0)
+        if (comparison != 0) return comparison
+    }
+    return 0
+}
 private fun isSameBuild(info: UpdateInfo, installedRunId: String, installedCommit: String): Boolean {
     // A workflow rerun can create a new APK for the same commit; prefer run identity when available.
     if (info.runId.isNotBlank() && installedRunId.isNotBlank()) return info.runId == installedRunId
