@@ -95,17 +95,16 @@ fun EmptyPillContent(
         }
     }
     val materialIcon = (icon as? IconSource.Material)?.let { MaterialIconCatalog.iconFor(it.iconName) }
-    val speed by produceState("0 KB/s", speedFormat) {
+    val speedBytes by produceState(0.0, context) {
         var previousRx = TrafficStats.getTotalRxBytes()
         var previousTx = TrafficStats.getTotalTxBytes()
         while (true) {
             delay(1000)
             val rx = TrafficStats.getTotalRxBytes()
             val tx = TrafficStats.getTotalTxBytes()
-            val rate = (max(0L, rx - previousRx) + max(0L, tx - previousTx)).toDouble()
+            value = (max(0L, rx - previousRx) + max(0L, tx - previousTx)).toDouble()
             previousRx = rx
             previousTx = tx
-            value = formatPillSpeed(rate, speedFormat)
         }
     }
     val battery by produceState(100, context) {
@@ -116,11 +115,8 @@ fun EmptyPillContent(
             delay(30_000)
         }
     }
-    val clock by produceState("", context, clockFormat) {
-        while (true) {
-            value = SimpleDateFormat(if (clockFormat == PillClockFormat.HOUR_12) "hh:mm a" else "HH:mm", Locale.getDefault()).format(Date())
-            delay(15_000)
-        }
+    val now by produceState(System.currentTimeMillis(), context) {
+        while (true) { value = System.currentTimeMillis(); delay(15_000) }
     }
     val pulse = rememberInfiniteTransition(label = "persistent-pill-pulse")
     val pulseScale by pulse.animateFloat(0.88f, 1.12f,
@@ -129,22 +125,13 @@ fun EmptyPillContent(
 
     Row(Modifier.fillMaxSize().padding(horizontal = (heightDp * 0.30f).dp),
         verticalAlignment = Alignment.CenterVertically) {
-        if (sweSettings.left.isNotEmpty() || sweSettings.right.isNotEmpty()) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                sweSettings.left.forEach { widget -> SwePillWidget(widget, heightDp, battery, speed, clock, context) }
-            }
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-                sweSettings.right.asReversed().forEach { widget -> SwePillWidget(widget, heightDp, battery, speed, clock, context) }
-            }
-        } else {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                PillWidget(leftWidget, bitmap, materialIcon, disc, glyphColor, heightDp, pulseScale, speed, battery, clock, batteryStyle, Modifier, leftPosition)
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                PillWidget(rightWidget, bitmap, materialIcon, disc, glyphColor, heightDp, pulseScale, speed, battery, clock, batteryStyle, Modifier, rightPosition)
-            }
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            sweSettings.left.forEach { widget -> SwePillWidget(widget, heightDp, battery, speedBytes, now, context) }
+        }
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+            sweSettings.right.asReversed().forEach { widget -> SwePillWidget(widget, heightDp, battery, speedBytes, now, context) }
         }
     }
 }
@@ -152,20 +139,27 @@ fun EmptyPillContent(
 
 @Composable
 private fun RowScope.SwePillWidget(
-    widget: SweWidget,
-    heightDp: Int,
-    battery: Int,
-    speed: String,
-    clock: String,
-    context: Context,
+    widget: SweWidget, heightDp: Int, battery: Int, speedBytes: Double, now: Long, context: Context,
 ) {
     val color = LocalContentColor.current
+    val pulse = rememberInfiniteTransition(label = "swe-widget-${widget.id}")
+    val pulseScale by pulse.animateFloat(0.9f, 1.08f,
+        animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "swe-widget-pulse-${widget.id}")
     when (widget) {
         is SweSpacer -> if (widget.flexible) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(widget.width.dp))
         is SweCustomText -> Text(widget.text, color = color, fontSize = widget.sizeSp.sp,
             fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
         is SweSimpleWidget -> when (widget.type) {
-            SweWidgetType.BATTERY -> Text("$battery%", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            SweWidgetType.BATTERY -> {
+                val label = when (widget.batteryStyle) {
+                    PillBatteryStyle.PERCENTAGE -> "$battery%"
+                    PillBatteryStyle.ICON_WITH_PERCENTAGE -> "▰ $battery%"
+                    PillBatteryStyle.VERTICAL -> "▮ $battery"
+                    PillBatteryStyle.HORIZONTAL_FILL -> "▰ $battery%"
+                }
+                Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.graphicsLayer { if (widget.animateIcon) { scaleX = pulseScale; scaleY = pulseScale } })
+            }
             SweWidgetType.SOUND_MODE -> {
                 val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 val label = when (audio.ringerMode) {
@@ -176,21 +170,31 @@ private fun RowScope.SwePillWidget(
                 Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             SweWidgetType.WIFI -> {
-                val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                if (cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true)
                     Text("Wi-Fi", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
             }
             SweWidgetType.MOBILE_NETWORK -> {
-                val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                if (cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true)
                     Text("Mobile", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
             }
-            SweWidgetType.NETWORK_SPEED -> Text(speed, color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            SweWidgetType.CLOCK -> Text(clock, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            SweWidgetType.NETWORK_SPEED -> Text(formatPillSpeed(speedBytes, widget.speedFormat),
+                color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            SweWidgetType.CLOCK -> {
+                val pattern = if (widget.clockFormat == PillClockFormat.HOUR_12) {
+                    if (widget.showAmPm) "hh:mm a" else "hh:mm"
+                } else "HH:mm"
+                Text(SimpleDateFormat(pattern, Locale.getDefault()).format(Date(now)),
+                    color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            SweWidgetType.DATE -> {
+                val pattern = if (widget.dateStyle == "PARTIAL") "d MMM" else "d MMM yyyy"
+                Text(SimpleDateFormat(pattern, Locale.getDefault()).format(Date(now)),
+                    color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            SweWidgetType.WEEKDAY -> Text(SimpleDateFormat("EEE", Locale.getDefault()).format(Date(now)),
+                color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             else -> Unit
         }
     }
