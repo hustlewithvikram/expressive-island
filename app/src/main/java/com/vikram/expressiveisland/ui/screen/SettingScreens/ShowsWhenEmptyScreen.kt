@@ -386,6 +386,18 @@ internal fun ShowsWhenEmptyScreen(
                                 customText = it.take(64)
                                 updateWidget(editing.copy(text = customText))
                             }, label = { Text("Text") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            Text("Text color", style = MaterialTheme.typography.titleSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                listOf("#FFFFFFFF", "#FF80CBC4", "#FFFFD54F", "#FFFF8A80", "#FF90CAF9", "#FFCE93D8").forEach { hex ->
+                                    val swatch = Color(android.graphics.Color.parseColor(hex))
+                                    Surface(modifier = Modifier.size(34.dp).clip(CircleShape).clickable {
+                                        updateWidget(editing.copy(colorHex = hex))
+                                    }, shape = CircleShape, color = swatch, border = androidx.compose.foundation.BorderStroke(
+                                        if (editing.colorHex == hex) 3.dp else 1.dp,
+                                        if (editing.colorHex == hex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    )) {}
+                                }
+                            }
                             Text("Text size · ${editing.sizeSp} sp", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = editing.sizeSp.toFloat(), onValueChange = {
                                 updateWidget(editing.copy(sizeSp = it.toInt()))
