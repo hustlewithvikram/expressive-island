@@ -1,4 +1,4 @@
-name: Build Debug APK (Signed)
+name: Build Debug APK (Signed) # Validates the current dev branch after Smart Widget updates
 
 on:
   push:
