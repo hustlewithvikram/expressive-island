@@ -19,7 +19,7 @@ object SweWidgets {
             val id = obj.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
             when (SweWidgetType.fromTag(obj.optString("type"))) {
                 SweWidgetType.CUSTOM_TEXT -> SweCustomText(id, obj.optString("text").take(64),
-                    obj.optInt("sizeSp", 12).coerceIn(8, 24), obj.optBoolean("bold", false))
+                    obj.optInt("sizeSp", 12).coerceIn(8, 24), obj.optBoolean("bold", false), obj.optString("colorHex", "#FFFFFFFF").take(9))
                 SweWidgetType.SPACER -> SweSpacer(id, obj.optInt("width", 12).coerceIn(0, 160),
                     obj.optBoolean("flexible", false))
                 null -> null
