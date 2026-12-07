@@ -54,13 +54,13 @@ data class SweSimpleWidget(
     val bold: Boolean = true,
     val showIcon: Boolean = true,
     val compact: Boolean = false,
-    val iconName: String = "star",
+    val iconName: String = "star",\n    val iconSizeDp: Int = 18,
 ) : SweWidget {
     override fun toJson() = JSONObject().put("id", id).put("type", type.name)
         .put("batteryStyle", batteryStyle.name).put("animateIcon", animateIcon)
         .put("speedFormat", speedFormat.name).put("clockFormat", clockFormat.name)
         .put("showAmPm", showAmPm).put("dateStyle", dateStyle)
-        .put("textSizeSp", textSizeSp).put("bold", bold).put("showIcon", showIcon).put("compact", compact).put("iconName", iconName)
+        .put("textSizeSp", textSizeSp).put("bold", bold).put("showIcon", showIcon).put("compact", compact).put("iconName", iconName).put("iconSizeDp", iconSizeDp)
     override fun isVisible(data: SweData): Boolean = when (type) {
         SweWidgetType.BATTERY -> data.batteryPercent != null
         SweWidgetType.WIFI -> data.wifiEnabled
