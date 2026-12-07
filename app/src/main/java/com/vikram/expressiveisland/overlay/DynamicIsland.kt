@@ -942,8 +942,7 @@ internal fun DynamicIsland(
                                 // collapse softens the disappearance; revealAlpha then removes
                                 // the retained surface after the shrink animation completes.
                                 val collapseAlpha = 1f - exitProgress.coerceIn(0f, 1f) * 0.95f
-                                val invisibleRestingPill = emptyPill && !showsWhenEmpty && !isExpanded
-                                alpha = if (invisibleRestingPill) 0f else (1f - travel * 0.75f).coerceIn(0.25f, 1f) *
+                                alpha = (1f - travel * 0.75f).coerceIn(0.25f, 1f) *
                                     collapseAlpha * revealAlpha
                             }
                             .pointerInput(
@@ -1181,6 +1180,7 @@ internal fun DynamicIsland(
                         appearance = appearance,
                         progress = expandProgress,
                         appColor = shownEvent?.primaryColor(),
+                        transparentBackground = emptyPill && !showsWhenEmpty && !isExpanded,
                     ) {
                         Crossfade(
                             targetState = isExpanded,
@@ -1206,7 +1206,7 @@ internal fun DynamicIsland(
                                             onCenterShortcut(shortcut)
                                         },
                                     )
-                                } else if (emptyIcon != null || persistentPillLeftWidget != PillWidgetType.NONE || persistentPillRightWidget != PillWidgetType.NONE) {
+                                } else if (emptyPill) {
                                     EmptyPillContent(
                                         icon = emptyIcon,
                                         containerColor = emptyIconColor,
