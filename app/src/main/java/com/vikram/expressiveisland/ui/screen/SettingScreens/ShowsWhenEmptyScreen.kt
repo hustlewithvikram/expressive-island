@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.selection.selectable
@@ -27,6 +28,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -41,6 +43,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -62,6 +75,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -74,10 +88,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -196,53 +212,120 @@ internal fun ShowsWhenEmptyScreen(
                 if (activeSweWidgets.isEmpty()) Text("No widgets on this side yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 activeSweWidgets.forEachIndexed { index, widget ->
                     var dragOffset by remember(widget.id) { mutableFloatStateOf(0f) }
-                    val density = LocalDensity.current
-                    Row(
-                        modifier = Modifier.fillMaxWidth().graphicsLayer { translationY = dragOffset }
-                            .clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-                            .pointerInput(widget.id, activeSweWidgets) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { dragOffset = 0f },
-                                    onDragEnd = {
-                                        val rowHeightPx = with(density) { 72.dp.toPx() }
-                                        val delta = (dragOffset / rowHeightPx).toInt()
-                                        val target = (index + delta).coerceIn(0, activeSweWidgets.lastIndex)
-                                        if (target != index) {
-                                            val reordered = activeSweWidgets.toMutableList()
-                                            val moving = reordered.removeAt(index)
-                                            reordered.add(target, moving)
-                                            viewModel.updateSweWidgets(selectedSideLeft, reordered)
-                                        }
-                                        dragOffset = 0f
-                                    },
-                                    onDragCancel = { dragOffset = 0f },
-                                    onDrag = { change, amount -> change.consume(); dragOffset += amount.y },
-                                )
-                            }
-                            .clickable { editingSweWidget = widget }
-                            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text("||", style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(widget.type.title, style = MaterialTheme.typography.titleSmall)
-                            val detail = when (widget) {
-                                is com.vikram.expressiveisland.swe.SweCustomText -> widget.text
-                                is com.vikram.expressiveisland.swe.SweSpacer -> if (widget.flexible) "Flexible spacer" else "Fixed · ${widget.width} dp"
-                                is com.vikram.expressiveisland.swe.SweSimpleWidget -> when (widget.type) {
-                                    SweWidgetType.BATTERY -> widget.batteryStyle.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
-                                    SweWidgetType.NETWORK_SPEED -> widget.speedFormat.name
-                                    SweWidgetType.CLOCK -> if (widget.clockFormat == PillClockFormat.HOUR_12) "12-hour" else "24-hour"
-                                    SweWidgetType.DATE -> widget.dateStyle.lowercase().replaceFirstChar { it.uppercase() }
-                                    else -> "Tap to configure"
+                    var swipeOffset by remember(widget.id) { mutableFloatStateOf(0f) }
+                    val latestWidgets by rememberUpdatedState(activeSweWidgets)
+                    val latestSideLeft by rememberUpdatedState(selectedSideLeft)
+                    val cardShape = RoundedCornerShape(20.dp)
+                    val tileColor = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f)
+                        Color(0xFFFDFDFF) else Color(0xFF242630)
+                    val tileBorder = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f)
+                        Color(0xFFB8C3D9) else Color(0xFF555B6B)
+                    val icon = when (widget.type) {
+                        SweWidgetType.BATTERY -> Icons.Rounded.BatteryFull
+                        SweWidgetType.SOUND_MODE -> Icons.Rounded.VolumeUp
+                        SweWidgetType.WIFI -> Icons.Rounded.Wifi
+                        SweWidgetType.MOBILE_NETWORK, SweWidgetType.NETWORK_TYPE -> Icons.Rounded.SignalCellularAlt
+                        SweWidgetType.NETWORK_SPEED -> Icons.Rounded.Speed
+                        SweWidgetType.CLOCK -> Icons.Rounded.Schedule
+                        SweWidgetType.DATE, SweWidgetType.WEEKDAY -> Icons.Rounded.CalendarMonth
+                        SweWidgetType.CHARGING -> Icons.Rounded.Bolt
+                        SweWidgetType.STORAGE -> Icons.Rounded.Storage
+                        SweWidgetType.MEMORY -> Icons.Rounded.Memory
+                        SweWidgetType.ICON -> MaterialIconCatalog.iconFor((widget as? com.vikram.expressiveisland.swe.SweSimpleWidget)?.iconName ?: "star") ?: Icons.Rounded.Star
+                        else -> Icons.Rounded.Apps
+                    }
+                    Box(Modifier.fillMaxWidth().clip(cardShape)) {
+                        Row(
+                            Modifier.matchParentSize().background(MaterialTheme.colorScheme.errorContainer)
+                                .padding(end = 18.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("DELETE", color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.labelLarge)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .graphicsLayer { translationY = dragOffset; translationX = swipeOffset }
+                                .shadow(2.dp, cardShape)
+                                .clip(cardShape)
+                                .background(tileColor)
+                                .then(Modifier)
+                                .pointerInput(widget.id) {
+                                    detectHorizontalDragGestures(
+                                        onHorizontalDrag = { change, amount ->
+                                            change.consume()
+                                            swipeOffset = (swipeOffset + amount).coerceIn(-size.width * 0.85f, 0f)
+                                        },
+                                        onDragEnd = {
+                                            if (swipeOffset < -size.width * 0.42f) {
+                                                viewModel.updateSweWidgets(latestSideLeft, latestWidgets.filterNot { it.id == widget.id })
+                                            }
+                                            swipeOffset = 0f
+                                        },
+                                        onDragCancel = { swipeOffset = 0f },
+                                    )
                                 }
+                                .pointerInput(widget.id) {
+                                    val threshold = with(LocalDensity.current) { 66.dp.toPx() }
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { dragOffset = 0f },
+                                        onDragEnd = { dragOffset = 0f },
+                                        onDragCancel = { dragOffset = 0f },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            dragOffset += amount.y
+                                            while (dragOffset >= threshold || dragOffset <= -threshold) {
+                                                val current = latestWidgets
+                                                val from = current.indexOfFirst { it.id == widget.id }
+                                                if (from < 0) break
+                                                val direction = if (dragOffset > 0f) 1 else -1
+                                                val to = (from + direction).coerceIn(0, current.lastIndex)
+                                                if (to == from) { dragOffset = 0f; break }
+                                                val reordered = current.toMutableList()
+                                                val moving = reordered.removeAt(from)
+                                                reordered.add(to, moving)
+                                                viewModel.updateSweWidgets(latestSideLeft, reordered)
+                                                dragOffset -= direction * threshold
+                                            }
+                                        },
+                                    )
+                                }
+                                .clickable { editingSweWidget = widget }
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(widget.type.title, style = MaterialTheme.typography.titleSmall,
+                                    color = if (tileColor.luminance() > 0.5f) Color(0xFF202638) else Color(0xFFF2F3F8))
+                                val detail = when (widget) {
+                                    is com.vikram.expressiveisland.swe.SweCustomText -> widget.text
+                                    is com.vikram.expressiveisland.swe.SweSpacer -> if (widget.flexible) "Flexible spacer" else "Fixed · ${widget.width} dp"
+                                    is com.vikram.expressiveisland.swe.SweSimpleWidget -> when (widget.type) {
+                                        SweWidgetType.BATTERY -> widget.batteryStyle.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+                                        SweWidgetType.NETWORK_SPEED -> widget.speedFormat.name
+                                        SweWidgetType.CLOCK -> if (widget.clockFormat == PillClockFormat.HOUR_12) "12-hour" else "24-hour"
+                                        SweWidgetType.DATE -> widget.dateStyle.lowercase().replaceFirstChar { it.uppercase() }
+                                        else -> "Tap to configure"
+                                    }
+                                }
+                                Text(detail, style = MaterialTheme.typography.bodySmall,
+                                    color = if (tileColor.luminance() > 0.5f) Color(0xFF626B7D) else Color(0xFFB6BDCD))
                             }
-                            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("||", style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 2.dp))
+                            IconButton(onClick = {
+                                viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.filterNot { it.id == widget.id })
+                            }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Remove widget", tint = MaterialTheme.colorScheme.error)
+                            }
                         }
-                        IconButton(onClick = { viewModel.updateSweWidgets(selectedSideLeft, activeSweWidgets.filterNot { it.id == widget.id }) }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Remove widget", tint = MaterialTheme.colorScheme.error)
-                        }
+                        Box(Modifier.matchParentSize().clip(cardShape).then(Modifier.background(Color.Transparent))
+                            .border(1.dp, tileBorder, cardShape))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
