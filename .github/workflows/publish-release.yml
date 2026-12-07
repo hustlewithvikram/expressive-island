@@ -123,11 +123,11 @@ jobs:
             --output release-notes.md \
             --json-output changelog-entry.json
 
-          python3 - "$VERSION" "$VERSION_CODE" <<'PY'
+          python3 - "$VERSION" "$VERSION_CODE" "$BASE_TAG" <<'PY'
           import json, re, sys
           from pathlib import Path
 
-          version, version_code = sys.argv[1], int(sys.argv[2])
+          version, version_code, base_tag = sys.argv[1], int(sys.argv[2]), sys.argv[3]
           changelog_path = Path("app/src/main/assets/changelog.json")
           entries = json.loads(changelog_path.read_text(encoding="utf-8"))
           entry = json.loads(Path("changelog-entry.json").read_text(encoding="utf-8"))
