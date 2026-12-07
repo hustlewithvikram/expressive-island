@@ -55,6 +55,9 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.AdsClick
+import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -219,10 +222,7 @@ internal fun ShowsWhenEmptyScreen(
                     val latestWidgets by rememberUpdatedState(activeSweWidgets)
                     val latestSideLeft by rememberUpdatedState(selectedSideLeft)
                     val cardShape = RoundedCornerShape(20.dp)
-                    val tileColor = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f)
-                        Color(0xFFFDFDFF) else Color(0xFF242630)
-                    val tileBorder = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f)
-                        Color(0xFFB8C3D9) else Color(0xFF555B6B)
+                    val tileColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     val icon = when (widget.type) {
                         SweWidgetType.BATTERY -> Icons.Rounded.BatteryFull
                         SweWidgetType.SOUND_MODE -> Icons.Rounded.VolumeUp
@@ -240,6 +240,7 @@ internal fun ShowsWhenEmptyScreen(
                     Box(Modifier.fillMaxWidth().clip(cardShape)) {
                         Row(
                             Modifier.matchParentSize().background(MaterialTheme.colorScheme.errorContainer)
+                                .border(1.dp, MaterialTheme.colorScheme.error, cardShape)
                                 .padding(end = 18.dp),
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically,
@@ -253,15 +254,14 @@ internal fun ShowsWhenEmptyScreen(
                                 .shadow(2.dp, cardShape)
                                 .clip(cardShape)
                                 .background(tileColor)
-                                .then(Modifier)
                                 .pointerInput(widget.id) {
                                     detectHorizontalDragGestures(
                                         onHorizontalDrag = { change, amount ->
                                             change.consume()
-                                            swipeOffset = (swipeOffset + amount).coerceIn(-size.width * 0.85f, 0f)
+                                            swipeOffset = (swipeOffset + amount).coerceIn(-size.width * 0.30f, 0f)
                                         },
                                         onDragEnd = {
-                                            if (swipeOffset < -size.width * 0.42f) {
+                                            if (swipeOffset < -size.width * 0.22f) {
                                                 viewModel.updateSweWidgets(latestSideLeft, latestWidgets.filterNot { it.id == widget.id })
                                             }
                                             swipeOffset = 0f
@@ -327,15 +327,13 @@ internal fun ShowsWhenEmptyScreen(
                                 Icon(Icons.Rounded.Close, contentDescription = "Remove widget", tint = MaterialTheme.colorScheme.error)
                             }
                         }
-                        Box(Modifier.matchParentSize().clip(cardShape).then(Modifier.background(Color.Transparent))
-                            .border(1.dp, tileBorder, cardShape))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (activeSweWidgets.isNotEmpty()) {
                         IconButton(onClick = { showRemoveAllDialog = true },
-                            modifier = Modifier.size(48.dp).background(Color(0xFF8F2028), CircleShape)) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Remove all widgets", tint = Color.White)
+                            modifier = Modifier.size(48.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape)) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Remove all widgets", tint = MaterialTheme.colorScheme.error)
                         }
                     }
                     FilledTonalButton(onClick = { showSweWidgetPicker = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
@@ -603,7 +601,7 @@ internal fun ShowsWhenEmptyScreen(
             }
         }
         PersistentPillActionCard(
-            index = "01",
+            actionIcon = Icons.Rounded.TouchApp,
             title = "Tap",
             description = "A quick, single tap on the resting pill.",
             selected = clickAction,
@@ -613,7 +611,7 @@ internal fun ShowsWhenEmptyScreen(
             quickActionsContent = quickActionsContent,
         )
         PersistentPillActionCard(
-            index = "02",
+            actionIcon = Icons.Rounded.AdsClick,
             title = "Double tap",
             description = "Two quick taps in succession.",
             selected = doubleTapAction,
@@ -623,7 +621,7 @@ internal fun ShowsWhenEmptyScreen(
             quickActionsContent = quickActionsContent,
         )
         PersistentPillActionCard(
-            index = "03",
+            actionIcon = Icons.Rounded.PanTool,
             title = "Touch & Hold",
             description = "Press and hold the resting pill.",
             selected = holdAction,
@@ -1227,7 +1225,7 @@ private fun PersistentPillSectionTitle(title: String) {
 
 @Composable
 private fun PersistentPillActionCard(
-    index: String,
+    actionIcon: ImageVector,
     title: String,
     description: String,
     selected: EmptyClickAction,
@@ -1267,7 +1265,7 @@ private fun PersistentPillActionCard(
                     modifier = Modifier.size(40.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(index, style = MaterialTheme.typography.labelLarge)
+                        Icon(actionIcon, contentDescription = null, modifier = Modifier.size(22.dp))
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
