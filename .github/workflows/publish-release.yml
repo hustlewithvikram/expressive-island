@@ -211,6 +211,24 @@ jobs:
           echo "apk_run_id=$APK_RUN_ID" >> "$GITHUB_OUTPUT"
           echo "aab_run_id=$AAB_RUN_ID" >> "$GITHUB_OUTPUT"
 
+      - name: Add build metadata to release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
+          APK_RUN_ID: ${{ steps.builds.outputs.apk_run_id }}
+          RELEASE_SOURCE_SHA: ${{ steps.prepare.outputs.release_source_sha }}
+        run: |
+          set -euo pipefail
+          APK_RUN_NUMBER="$(gh run view "$APK_RUN_ID" --repo "$GITHUB_REPOSITORY" --json number --jq .number)"
+          {
+            echo
+            echo "### Build metadata"
+            echo
+            echo "- Branch: \`main\`"
+            echo "- Build: #${APK_RUN_NUMBER}"
+            echo "- Run ID: \`${APK_RUN_ID}\`"
+            echo "- Commit: \`${RELEASE_SOURCE_SHA}\`"
+          } >> release-notes.md
       - name: Download release APK and AAB artifacts
         env:
           GH_TOKEN: ${{ secrets.EXPRESSIVE_RELEASE_TOKEN }}
