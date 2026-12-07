@@ -18,6 +18,7 @@ enum class SweWidgetType(val title: String) {
     BATTERY("Battery"), SOUND_MODE("Sound mode"), WIFI("Wi-Fi"),
     MOBILE_NETWORK("Mobile network"), NETWORK_SPEED("Network speed"),
     CLOCK("Clock"), DATE("Date"), WEEKDAY("Weekday"),
+    CHARGING("Charging status"), NETWORK_TYPE("Network type"), STORAGE("Device storage"), MEMORY("Memory usage"),
     CUSTOM_TEXT("Custom text"), SPACER("Spacer");
     companion object { fun fromTag(tag: String) = entries.firstOrNull { it.name == tag } }
 }
@@ -49,11 +50,16 @@ data class SweSimpleWidget(
     val clockFormat: PillClockFormat = PillClockFormat.HOUR_24,
     val showAmPm: Boolean = true,
     val dateStyle: String = "FULL",
+    val textSizeSp: Int = 10,
+    val bold: Boolean = true,
+    val showIcon: Boolean = true,
+    val compact: Boolean = false,
 ) : SweWidget {
     override fun toJson() = JSONObject().put("id", id).put("type", type.name)
         .put("batteryStyle", batteryStyle.name).put("animateIcon", animateIcon)
         .put("speedFormat", speedFormat.name).put("clockFormat", clockFormat.name)
         .put("showAmPm", showAmPm).put("dateStyle", dateStyle)
+        .put("textSizeSp", textSizeSp).put("bold", bold).put("showIcon", showIcon).put("compact", compact)
     override fun isVisible(data: SweData): Boolean = when (type) {
         SweWidgetType.BATTERY -> data.batteryPercent != null
         SweWidgetType.WIFI -> data.wifiEnabled
@@ -65,7 +71,7 @@ data class SweSimpleWidget(
         SweWidgetType.SOUND_MODE, SweWidgetType.WIFI, SweWidgetType.MOBILE_NETWORK -> heightDp * 0.7f
         SweWidgetType.NETWORK_SPEED -> 58f
         SweWidgetType.CLOCK -> 52f
-        SweWidgetType.DATE, SweWidgetType.WEEKDAY -> 64f
+        SweWidgetType.DATE, SweWidgetType.WEEKDAY, SweWidgetType.CHARGING, SweWidgetType.NETWORK_TYPE, SweWidgetType.STORAGE, SweWidgetType.MEMORY -> 64f
         else -> heightDp * 0.7f
     }
 }
