@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
@@ -282,6 +283,9 @@ internal fun ShowsWhenEmptyScreen(
                         is com.vikram.expressiveisland.swe.SweSimpleWidget -> when (editing.type) {
                             SweWidgetType.BATTERY -> {
                                 Text("Battery appearance", style = MaterialTheme.typography.titleSmall)
+                                SettingsToggleCard(shape = RoundedCornerShape(18.dp), title = "Animate battery indicator",
+                                    description = "Apply a subtle pulse animation", checked = editing.animateIcon,
+                                    onCheckedChange = { updateWidget(editing.copy(animateIcon = it)) })
                                 PillBatteryStyle.entries.chunked(2).forEach { row ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         row.forEach { style ->
