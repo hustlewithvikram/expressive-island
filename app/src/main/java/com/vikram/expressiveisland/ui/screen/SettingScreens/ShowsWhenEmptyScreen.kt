@@ -985,7 +985,7 @@ private fun PillWidgetSlotCard(
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Change", tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = "Change", tint = MaterialTheme.colorScheme.primary)
         }
     }
     if (showDialog) {
