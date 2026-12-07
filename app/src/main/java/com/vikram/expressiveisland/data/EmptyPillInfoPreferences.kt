@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
+import com.vikram.expressiveisland.data.BehaviourSettings
+import com.vikram.expressiveisland.data.PillWidgetType
 
 private val Context.emptyPillDataStore: DataStore<Preferences> by preferencesDataStore(name = "empty_pill_info_prefs")
 
@@ -26,6 +28,27 @@ class EmptyPillInfoPreferences(private val context: Context) : JsonSerializable 
             left = SweWidgets.decode(prefs[LEFT_WIDGETS]),
             right = SweWidgets.decode(prefs[RIGHT_WIDGETS]),
         )
+    }
+
+    suspend fun migrateLegacySettings(legacy: BehaviourSettings) {
+        context.emptyPillDataStore.edit { prefs ->
+            if (prefs[MIGRATED_FROM_LEGACY] == true) return@edit
+            fun convert(type: PillWidgetType): List<SweWidget> = when (type) {
+                PillWidgetType.BATTERY -> listOf(SweWidgets.create(com.vikram.expressiveisland.swe.SweWidgetType.BATTERY))
+                PillWidgetType.NETWORK_SPEED -> listOf(SweWidgets.create(com.vikram.expressiveisland.swe.SweWidgetType.NETWORK_SPEED))
+                PillWidgetType.CLOCK -> listOf(SweWidgets.create(com.vikram.expressiveisland.swe.SweWidgetType.CLOCK))
+                else -> emptyList()
+            }
+            if (prefs[LEFT_WIDGETS].isNullOrBlank()) {
+                val migrated = convert(legacy.persistentPillLeftWidget)
+                if (migrated.isNotEmpty()) prefs[LEFT_WIDGETS] = SweWidgets.encode(migrated)
+            }
+            if (prefs[RIGHT_WIDGETS].isNullOrBlank()) {
+                val migrated = convert(legacy.persistentPillRightWidget)
+                if (migrated.isNotEmpty()) prefs[RIGHT_WIDGETS] = SweWidgets.encode(migrated)
+            }
+            prefs[MIGRATED_FROM_LEGACY] = true
+        }
     }
 
     suspend fun update(transform: (EmptyPillInfoSettings) -> EmptyPillInfoSettings) {
@@ -57,6 +80,7 @@ class EmptyPillInfoPreferences(private val context: Context) : JsonSerializable 
     }
 
     private companion object {
+        val MIGRATED_FROM_LEGACY = androidx.datastore.preferences.core.booleanPreferencesKey("migrated_from_legacy")
         val LEFT_WIDGETS = stringPreferencesKey("left_widgets")
         val RIGHT_WIDGETS = stringPreferencesKey("right_widgets")
     }
