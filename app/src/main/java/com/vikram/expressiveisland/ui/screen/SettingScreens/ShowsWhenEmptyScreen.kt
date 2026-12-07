@@ -328,13 +328,16 @@ internal fun ShowsWhenEmptyScreen(
                             .border(1.dp, tileBorder, cardShape))
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (activeSweWidgets.isNotEmpty()) {
+                        IconButton(onClick = { showRemoveAllDialog = true },
+                            modifier = Modifier.size(48.dp).background(Color(0xFF8F2028), CircleShape)) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Remove all widgets", tint = Color.White)
+                        }
+                    }
                     FilledTonalButton(onClick = { showSweWidgetPicker = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
                         Icon(Icons.Rounded.Add, contentDescription = null)
                         Text("Add widget", modifier = Modifier.padding(start = 6.dp))
-                    }
-                    if (activeSweWidgets.isNotEmpty()) TextButton(onClick = { showRemoveAllDialog = true }) {
-                        Text("Remove all", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -390,21 +393,44 @@ internal fun ShowsWhenEmptyScreen(
                         is com.vikram.expressiveisland.swe.SweSimpleWidget -> {
                             when (editing.type) {
                             SweWidgetType.ICON -> {
-                                Text("Choose icon", style = MaterialTheme.typography.titleSmall)
-                                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    MaterialIconCatalog.options.chunked(4).forEach { options ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            options.forEach { option ->
-                                                FilterChip(
-                                                    selected = editing.iconName == option.key,
-                                                    onClick = { updateWidget(editing.copy(iconName = option.key)) },
-                                                    label = { Text(option.key.replace('_', ' ')) },
-                                                )
+                                var iconQuery by remember(editing.id) { mutableStateOf("") }
+                                OutlinedTextField(
+                                    value = iconQuery, onValueChange = { iconQuery = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                    placeholder = { Text("Search icons") },
+                                )
+                                val filteredIcons = MaterialIconCatalog.options.filter {
+                                    it.key.contains(iconQuery.trim(), ignoreCase = true)
+                                }
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(10),
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    gridItems(filteredIcons, key = { it.key }) { option ->
+                                        Surface(
+                                            modifier = Modifier.size(34.dp).clickable {
+                                                updateWidget(editing.copy(iconName = option.key))
+                                            },
+                                            shape = RoundedCornerShape(9.dp),
+                                            color = if (editing.iconName == option.key) MaterialTheme.colorScheme.secondaryContainer
+                                                else MaterialTheme.colorScheme.surfaceContainerLow,
+                                            border = if (editing.iconName == option.key)
+                                                androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(option.icon, contentDescription = option.key,
+                                                    tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                                             }
                                         }
                                     }
                                 }
+                                Text("Icon size · ${editing.iconSizeDp} dp", style = MaterialTheme.typography.bodyMedium)
+                                Slider(value = editing.iconSizeDp.toFloat(), onValueChange = {
+                                    updateWidget(editing.copy(iconSizeDp = it.toInt().coerceIn(12, 36)))
+                                }, valueRange = 12f..36f)
                             }
                             SweWidgetType.BATTERY -> {
                                 Text("Battery appearance", style = MaterialTheme.typography.titleSmall)
