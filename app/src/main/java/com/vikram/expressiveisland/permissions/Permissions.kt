@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.getSystemService
 import com.vikram.expressiveisland.service.CutoutAccessibilityService
+import com.vikram.expressiveisland.service.CutoutNotificationListenerService
 import com.vikram.expressiveisland.system.ShizukuState
 import android.content.ServiceConnection
 import android.os.IBinder
@@ -73,18 +74,30 @@ object Permissions {
         }.getOrDefault(false)
     }
 
-    fun isNotificationAccessGranted(context: Context): Boolean =
-        NotificationManagerCompat.getEnabledListenerPackages(context)
-            .contains(context.packageName)
+    fun isNotificationAccessGranted(context: Context): Boolean {
+        val expected = ComponentName(context, CutoutNotificationListenerService::class.java)
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_NOTIFICATION_LISTENERS,
+        ).orEmpty()
+        // OEMs may store fully-qualified or shortened service class names.
+        return enabled.split(':').any { isEnabledComponent(it, expected) } ||
+            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    }
 
     fun isAccessibilityGranted(context: Context): Boolean {
         val expected = ComponentName(context, CutoutAccessibilityService::class.java)
-            .flattenToString()
         val enabled = Settings.Secure.getString(
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
         ).orEmpty()
-        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+        return enabled.split(':').any { isEnabledComponent(it, expected) }
+    }
+
+    private fun isEnabledComponent(flattened: String, expected: ComponentName): Boolean {
+        val actual = ComponentName.unflattenFromString(flattened.trim()) ?: return false
+        return actual.packageName.equals(expected.packageName, ignoreCase = true) &&
+            actual.className.equals(expected.className, ignoreCase = true)
     }
 
     fun isBatteryOptimizationIgnored(context: Context): Boolean {
