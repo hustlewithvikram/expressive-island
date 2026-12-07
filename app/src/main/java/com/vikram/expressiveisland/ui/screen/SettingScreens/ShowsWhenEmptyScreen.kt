@@ -213,6 +213,7 @@ internal fun ShowsWhenEmptyScreen(
                 activeSweWidgets.forEachIndexed { index, widget ->
                     var dragOffset by remember(widget.id) { mutableFloatStateOf(0f) }
                     var swipeOffset by remember(widget.id) { mutableFloatStateOf(0f) }
+                    val density = LocalDensity.current
                     val latestWidgets by rememberUpdatedState(activeSweWidgets)
                     val latestSideLeft by rememberUpdatedState(selectedSideLeft)
                     val cardShape = RoundedCornerShape(20.dp)
@@ -231,7 +232,7 @@ internal fun ShowsWhenEmptyScreen(
                         SweWidgetType.CHARGING -> Icons.Rounded.Bolt
                         SweWidgetType.STORAGE -> Icons.Rounded.Storage
                         SweWidgetType.MEMORY -> Icons.Rounded.Memory
-                        SweWidgetType.ICON -> MaterialIconCatalog.iconFor((widget as? com.vikram.expressiveisland.swe.SweSimpleWidget)?.iconName ?: "star") ?: Icons.Rounded.Star
+                        SweWidgetType.ICON -> MaterialIconCatalog.iconFor((widget as? com.vikram.expressiveisland.swe.SweSimpleWidget)?.iconName ?: "star") ?: Icons.Rounded.Apps
                         else -> Icons.Rounded.Apps
                     }
                     Box(Modifier.fillMaxWidth().clip(cardShape)) {
@@ -267,7 +268,7 @@ internal fun ShowsWhenEmptyScreen(
                                     )
                                 }
                                 .pointerInput(widget.id) {
-                                    val threshold = with(LocalDensity.current) { 66.dp.toPx() }
+                                    val threshold = with(density) { 66.dp.toPx() }
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = { dragOffset = 0f },
                                         onDragEnd = { dragOffset = 0f },
