@@ -232,9 +232,7 @@ private fun RowScope.SwePillWidget(
                     }
                 }
             }
-            SweWidgetType.MOBILE_NETWORK -> {
-                if (networkTransport == "cellular") SignalStrengthBars(mobileSignalLevel, color)
-            }
+            SweWidgetType.MOBILE_NETWORK -> SignalStrengthBars(mobileSignalLevel, color)
             SweWidgetType.NETWORK_SPEED -> Text(formatPillSpeed(speedBytes, widget.speedFormat),
                 color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             SweWidgetType.CLOCK -> {
