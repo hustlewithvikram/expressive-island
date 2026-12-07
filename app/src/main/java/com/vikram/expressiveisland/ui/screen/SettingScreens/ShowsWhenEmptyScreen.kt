@@ -355,11 +355,16 @@ internal fun ShowsWhenEmptyScreen(
             )
         }
         if (showSweWidgetPicker) {
-            ModalBottomSheet(onDismissRequest = { showSweWidgetPicker = false }) {
+            val widgetPickerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showSweWidgetPicker = false },
+                sheetState = widgetPickerSheetState,
+                dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
+            ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Add a widget", style = MaterialTheme.typography.titleLarge)
                     Text("Each addition creates a separate widget instance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                    LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.fillMaxWidth().height(480.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         gridItems(SweWidgetType.entries.toList(), key = { it.name }) { type ->
                             Surface(modifier = Modifier.fillMaxWidth().clickable {
@@ -519,11 +524,40 @@ internal fun ShowsWhenEmptyScreen(
                                     Surface(modifier = Modifier.size(34.dp).clip(CircleShape).clickable {
                                         updateWidget(editing.copy(colorHex = hex))
                                     }, shape = CircleShape, color = swatch, border = androidx.compose.foundation.BorderStroke(
-                                        if (editing.colorHex == hex) 3.dp else 1.dp,
-                                        if (editing.colorHex == hex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        if (editing.colorHex.equals(hex, true)) 3.dp else 1.dp,
+                                        if (editing.colorHex.equals(hex, true)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                                     )) {}
                                 }
                             }
+                            val currentColorInt = runCatching { android.graphics.Color.parseColor(editing.colorHex) }
+                                .getOrDefault(android.graphics.Color.WHITE)
+                            var red by remember(editing.id, editing.colorHex) { mutableFloatStateOf(android.graphics.Color.red(currentColorInt).toFloat()) }
+                            var green by remember(editing.id, editing.colorHex) { mutableFloatStateOf(android.graphics.Color.green(currentColorInt).toFloat()) }
+                            var blue by remember(editing.id, editing.colorHex) { mutableFloatStateOf(android.graphics.Color.blue(currentColorInt).toFloat()) }
+                            val customColorHex = String.format(
+                                java.util.Locale.US, "#FF%02X%02X%02X", red.toInt(), green.toInt(), blue.toInt()
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp),
+                                    color = Color(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {}
+                                Text(customColorHex, style = MaterialTheme.typography.labelLarge)
+                            }
+                            Text("Red · ${red.toInt()}", style = MaterialTheme.typography.labelMedium)
+                            Slider(value = red, onValueChange = {
+                                red = it
+                                updateWidget(editing.copy(colorHex = String.format(java.util.Locale.US, "#FF%02X%02X%02X", it.toInt(), green.toInt(), blue.toInt())))
+                            }, valueRange = 0f..255f)
+                            Text("Green · ${green.toInt()}", style = MaterialTheme.typography.labelMedium)
+                            Slider(value = green, onValueChange = {
+                                green = it
+                                updateWidget(editing.copy(colorHex = String.format(java.util.Locale.US, "#FF%02X%02X%02X", red.toInt(), it.toInt(), blue.toInt())))
+                            }, valueRange = 0f..255f)
+                            Text("Blue · ${blue.toInt()}", style = MaterialTheme.typography.labelMedium)
+                            Slider(value = blue, onValueChange = {
+                                blue = it
+                                updateWidget(editing.copy(colorHex = String.format(java.util.Locale.US, "#FF%02X%02X%02X", red.toInt(), green.toInt(), it.toInt())))
+                            }, valueRange = 0f..255f)
                             Text("Text size · ${editing.sizeSp} sp", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = editing.sizeSp.toFloat(), onValueChange = {
                                 updateWidget(editing.copy(sizeSp = it.toInt()))
