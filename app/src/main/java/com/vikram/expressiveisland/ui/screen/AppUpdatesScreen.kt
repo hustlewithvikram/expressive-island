@@ -281,7 +281,7 @@ fun AppUpdatesScreen(contentPadding: PaddingValues) {
         }
     }
 
-    val latestDiffersFromInstalled = latest?.let { !isSameBuild(it, installedRunId, installedCommit) } == true
+    val latestDiffersFromInstalled = latest?.let { info -> info.version != installedVersion.removeSuffix("-debug") && !isSameBuild(info, installedRunId, installedCommit) } == true
     val latestDiffersFromDownloaded = latest?.let { info ->
         downloadedUpdate == null || !isSameBuild(info, downloadedUpdate!!.runId, downloadedUpdate!!.commit)
     } == true
