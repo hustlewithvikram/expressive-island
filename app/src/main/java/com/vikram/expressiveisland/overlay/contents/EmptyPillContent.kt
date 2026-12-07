@@ -1,9 +1,12 @@
 package com.vikram.expressiveisland.overlay.contents
 
+import android.Manifest
 import android.content.Context
 import android.net.TrafficStats
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.telephony.TelephonyManager
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.StatFs
@@ -20,6 +23,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -43,6 +47,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -52,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.core.content.ContextCompat
 import com.vikram.expressiveisland.data.CutoutColor
 import com.vikram.expressiveisland.data.IconSource
 import com.vikram.expressiveisland.data.NetworkSpeedFormat
@@ -124,6 +130,36 @@ fun EmptyPillContent(
     val now by produceState(System.currentTimeMillis(), context) {
         while (true) { value = System.currentTimeMillis(); delay(15_000) }
     }
+    val networkTransport by produceState("none", context) {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        while (true) {
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            value = when {
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "ethernet"
+                else -> "none"
+            }
+            delay(2_000)
+        }
+    }
+    val wifiSignalLevel by produceState(0, context) {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        while (true) {
+            val rssi = runCatching { wifi.connectionInfo?.rssi ?: -100 }.getOrDefault(-100)
+            value = if (rssi <= -100) 0 else WifiManager.calculateSignalLevel(rssi, 5).coerceIn(0, 4)
+            delay(2_000)
+        }
+    }
+    val mobileSignalLevel by produceState(0, context) {
+        val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        while (true) {
+            value = if (android.os.Build.VERSION.SDK_INT >= 28 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) runCatching { telephony.signalStrength?.level?.coerceIn(0, 4) ?: 0 }.getOrDefault(0) else 0
+            delay(3_000)
+        }
+    }
     val pulse = rememberInfiniteTransition(label = "persistent-pill-pulse")
     val pulseScale by pulse.animateFloat(0.88f, 1.12f,
         animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
@@ -132,7 +168,7 @@ fun EmptyPillContent(
     Row(Modifier.fillMaxSize().padding(horizontal = (heightDp * 0.30f).dp),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            sweSettings.left.forEach { widget -> SwePillWidget(widget, heightDp, battery, speedBytes, now, context) }
+            sweSettings.left.forEach { widget -> SwePillWidget(widget, heightDp, battery, speedBytes, now, context, networkTransport, wifiSignalLevel, mobileSignalLevel) }
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
@@ -146,6 +182,7 @@ fun EmptyPillContent(
 @Composable
 private fun RowScope.SwePillWidget(
     widget: SweWidget, heightDp: Int, battery: Int, speedBytes: Double, now: Long, context: Context,
+    networkTransport: String, wifiSignalLevel: Int, mobileSignalLevel: Int,
 ) {
     val color = LocalContentColor.current
     val simple = widget as? SweSimpleWidget
@@ -156,7 +193,9 @@ private fun RowScope.SwePillWidget(
         animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "swe-widget-pulse-${widget.id}")
     when (widget) {
         is SweSpacer -> if (widget.flexible) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(widget.width.dp))
-        is SweCustomText -> Text(widget.text, color = color, fontSize = widget.sizeSp.sp,
+        is SweCustomText -> Text(widget.text,
+            color = Color(runCatching { android.graphics.Color.parseColor(widget.colorHex) }.getOrDefault(android.graphics.Color.WHITE)),
+            fontSize = widget.sizeSp.sp,
             fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
         is SweSimpleWidget -> when (widget.type) {
             SweWidgetType.ICON -> {
@@ -184,14 +223,15 @@ private fun RowScope.SwePillWidget(
                 Text(label, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             }
             SweWidgetType.WIFI -> {
-                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                if (cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true)
-                    Text("Wi-Fi", color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
+                if (networkTransport == "wifi") {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Icon(Icons.Rounded.Wifi, contentDescription = "Wi-Fi", tint = color, modifier = Modifier.size(16.dp))
+                        SignalStrengthBars(wifiSignalLevel, color)
+                    }
+                }
             }
             SweWidgetType.MOBILE_NETWORK -> {
-                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                if (cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true)
-                    Text("Mobile", color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
+                if (networkTransport == "cellular") SignalStrengthBars(mobileSignalLevel, color)
             }
             SweWidgetType.NETWORK_SPEED -> Text(formatPillSpeed(speedBytes, widget.speedFormat),
                 color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
@@ -216,16 +256,14 @@ private fun RowScope.SwePillWidget(
                 Text(if (charging) "Charging" else "On battery", color = color, fontSize = fontSize,
                     fontWeight = fontWeight, maxLines = 1)
             }
-            SweWidgetType.NETWORK_TYPE -> {
-                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-                val network = when {
-                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
-                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile"
-                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
-                    else -> "Offline"
+            SweWidgetType.NETWORK_TYPE -> when (networkTransport) {
+                "wifi" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Icon(Icons.Rounded.Wifi, contentDescription = "Wi-Fi", tint = color, modifier = Modifier.size(16.dp))
+                    SignalStrengthBars(wifiSignalLevel, color)
                 }
-                Text(network, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
+                "cellular" -> SignalStrengthBars(mobileSignalLevel, color)
+                "ethernet" -> Text("Ethernet", color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
+                else -> Text("Offline", color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1)
             }
             SweWidgetType.STORAGE -> {
                 val stat = StatFs(Environment.getDataDirectory().path)
@@ -396,5 +434,24 @@ private fun formatPillSpeed(bytesPerSecond: Double, format: NetworkSpeedFormat):
             else String.format(Locale.getDefault(), "%.0f KB/s", kb)
         NetworkSpeedFormat.KBPS -> String.format(Locale.getDefault(), "%.0f KB/s", kb)
         NetworkSpeedFormat.MBPS -> String.format(Locale.getDefault(), "%.2f MB/s", kb / 1024)
+    }
+}
+
+
+@Composable
+private fun SignalStrengthBars(level: Int, color: Color) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        for (index in 1..4) {
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height((4 + index * 3).dp)
+                    .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                    .background(if (index <= level.coerceIn(0, 4)) color else color.copy(alpha = 0.24f))
+            )
+        }
     }
 }
