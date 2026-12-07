@@ -1,8 +1,11 @@
 package com.vikram.expressiveisland.swe
 
+import com.vikram.expressiveisland.data.NetworkSpeedFormat
+import com.vikram.expressiveisland.data.PillBatteryStyle
+import com.vikram.expressiveisland.data.PillClockFormat
 import org.json.JSONObject
 
-/** Immutable configuration for one resting-pill widget. IDs remain stable across edits/reordering. */
+/** Stable UUID identity belongs to each widget instance, not its position or type. */
 sealed interface SweWidget {
     val id: String
     val type: SweWidgetType
@@ -12,25 +15,15 @@ sealed interface SweWidget {
 }
 
 enum class SweWidgetType(val title: String) {
-    BATTERY("Battery"),
-    SOUND_MODE("Sound mode"),
-    WIFI("Wi-Fi"),
-    MOBILE_NETWORK("Mobile network"),
-    NETWORK_SPEED("Network speed"),
-    CLOCK("Clock"),
-    CUSTOM_TEXT("Custom text"),
-    SPACER("Spacer");
-
-    companion object {
-        fun fromTag(tag: String): SweWidgetType? = entries.firstOrNull { it.name == tag }
-    }
+    BATTERY("Battery"), SOUND_MODE("Sound mode"), WIFI("Wi-Fi"),
+    MOBILE_NETWORK("Mobile network"), NETWORK_SPEED("Network speed"),
+    CLOCK("Clock"), DATE("Date"), WEEKDAY("Weekday"),
+    CUSTOM_TEXT("Custom text"), SPACER("Spacer");
+    companion object { fun fromTag(tag: String) = entries.firstOrNull { it.name == tag } }
 }
 
 data class SweCustomText(
-    override val id: String,
-    val text: String,
-    val sizeSp: Int = 12,
-    val bold: Boolean = false,
+    override val id: String, val text: String, val sizeSp: Int = 12, val bold: Boolean = false,
 ) : SweWidget {
     override val type = SweWidgetType.CUSTOM_TEXT
     override fun toJson() = JSONObject().put("id", id).put("type", type.name)
@@ -39,9 +32,7 @@ data class SweCustomText(
 }
 
 data class SweSpacer(
-    override val id: String,
-    val width: Int = 12,
-    val flexible: Boolean = false,
+    override val id: String, val width: Int = 12, val flexible: Boolean = false,
 ) : SweWidget {
     override val type = SweWidgetType.SPACER
     override fun toJson() = JSONObject().put("id", id).put("type", type.name)
@@ -52,8 +43,17 @@ data class SweSpacer(
 data class SweSimpleWidget(
     override val id: String,
     override val type: SweWidgetType,
+    val batteryStyle: PillBatteryStyle = PillBatteryStyle.PERCENTAGE,
+    val animateIcon: Boolean = false,
+    val speedFormat: NetworkSpeedFormat = NetworkSpeedFormat.AUTO,
+    val clockFormat: PillClockFormat = PillClockFormat.HOUR_24,
+    val showAmPm: Boolean = true,
+    val dateStyle: String = "FULL",
 ) : SweWidget {
     override fun toJson() = JSONObject().put("id", id).put("type", type.name)
+        .put("batteryStyle", batteryStyle.name).put("animateIcon", animateIcon)
+        .put("speedFormat", speedFormat.name).put("clockFormat", clockFormat.name)
+        .put("showAmPm", showAmPm).put("dateStyle", dateStyle)
     override fun isVisible(data: SweData): Boolean = when (type) {
         SweWidgetType.BATTERY -> data.batteryPercent != null
         SweWidgetType.WIFI -> data.wifiEnabled
@@ -61,11 +61,11 @@ data class SweSimpleWidget(
         else -> true
     }
     override fun widthDp(heightDp: Int) = when (type) {
-        SweWidgetType.BATTERY -> 38f
-        SweWidgetType.SOUND_MODE -> heightDp * 0.7f
-        SweWidgetType.WIFI, SweWidgetType.MOBILE_NETWORK -> heightDp * 0.7f
-        SweWidgetType.NETWORK_SPEED -> 56f
-        SweWidgetType.CLOCK -> 48f
+        SweWidgetType.BATTERY -> 42f
+        SweWidgetType.SOUND_MODE, SweWidgetType.WIFI, SweWidgetType.MOBILE_NETWORK -> heightDp * 0.7f
+        SweWidgetType.NETWORK_SPEED -> 58f
+        SweWidgetType.CLOCK -> 52f
+        SweWidgetType.DATE, SweWidgetType.WEEKDAY -> 64f
         else -> heightDp * 0.7f
     }
 }
