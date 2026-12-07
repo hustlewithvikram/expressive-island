@@ -277,6 +277,27 @@ jobs:
           fail_on_unmatched_files: true
           prerelease: false
 
+      - name: Sync released version metadata back to dev
+        if: ${{ steps.release.outcome == 'success' }}
+        shell: bash
+        env:
+          RELEASE_SOURCE_SHA: ${{ steps.prepare.outputs.release_source_sha }}
+          VERSION: ${{ steps.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          git fetch origin dev
+          git checkout -B dev origin/dev
+          git show "$RELEASE_SOURCE_SHA:app/build.gradle.kts" > app/build.gradle.kts
+          git show "$RELEASE_SOURCE_SHA:app/src/main/assets/changelog.json" > app/src/main/assets/changelog.json
+          if git diff --quiet -- app/build.gradle.kts app/src/main/assets/changelog.json; then
+            echo "dev already contains release $VERSION metadata."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle.kts app/src/main/assets/changelog.json
+          git commit -m "chore(release): sync $VERSION metadata to dev"
+          git push origin HEAD:dev
       # If the release transaction fails or is cancelled, restore only its version metadata
       # and changelog entry while preserving unrelated main-branch changes.
       - name: Roll back failed release transaction
