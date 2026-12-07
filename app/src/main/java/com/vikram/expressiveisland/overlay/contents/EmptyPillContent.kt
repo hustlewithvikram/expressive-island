@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
@@ -150,7 +151,7 @@ fun EmptyPillContent(
 
 
 @Composable
-private fun SwePillWidget(
+private fun RowScope.SwePillWidget(
     widget: SweWidget,
     heightDp: Int,
     battery: Int,
@@ -160,7 +161,7 @@ private fun SwePillWidget(
 ) {
     val color = LocalContentColor.current
     when (widget) {
-        is SweSpacer -> if (widget.flexible) Spacer(Modifier.width(24.dp)) else Spacer(Modifier.width(widget.width.dp))
+        is SweSpacer -> if (widget.flexible) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(widget.width.dp))
         is SweCustomText -> Text(widget.text, color = color, fontSize = widget.sizeSp.sp,
             fontWeight = if (widget.bold) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
         is SweSimpleWidget -> when (widget.type) {
