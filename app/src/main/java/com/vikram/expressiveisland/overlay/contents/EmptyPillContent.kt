@@ -2,7 +2,8 @@ package com.vikram.expressiveisland.overlay.contents
 
 import android.content.Context
 import android.net.TrafficStats
-import android.net.wifi.WifiManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.media.AudioManager
 import android.os.BatteryManager
 import androidx.compose.animation.core.RepeatMode
@@ -174,10 +175,19 @@ private fun SwePillWidget(
                 Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             SweWidgetType.WIFI -> {
-                val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-                if (wifi.isWifiEnabled) Text("Wi-Fi", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+                    Text("Wi-Fi", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
             }
-            SweWidgetType.MOBILE_NETWORK -> Text("Mobile", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            SweWidgetType.MOBILE_NETWORK -> {
+                val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) {
+                    Text("Mobile", color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
             SweWidgetType.NETWORK_SPEED -> Text(speed, color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             SweWidgetType.CLOCK -> Text(clock, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             else -> Unit
