@@ -69,7 +69,7 @@ data class SweSimpleWidget(
         else -> true
     }
     override fun widthDp(heightDp: Int) = when (type) {
-        SweWidgetType.BATTERY -> 42f
+        SweWidgetType.BATTERY -> when (batteryStyle) { PillBatteryStyle.IPHONE_VERTICAL -> 22f; PillBatteryStyle.IPHONE_HORIZONTAL -> 38f; else -> 42f }
         SweWidgetType.SOUND_MODE, SweWidgetType.WIFI, SweWidgetType.MOBILE_NETWORK -> heightDp * 0.7f
         SweWidgetType.NETWORK_SPEED -> 58f
         SweWidgetType.CLOCK -> 52f
