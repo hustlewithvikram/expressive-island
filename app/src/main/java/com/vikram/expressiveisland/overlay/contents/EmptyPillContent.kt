@@ -521,6 +521,18 @@ private fun PillWidget(
                     )
                 }
             }
+            PillBatteryStyle.IPHONE_HORIZONTAL -> IPhoneBatteryIndicator(
+                percent = battery,
+                charging = false,
+                vertical = false,
+                tint = LocalContentColor.current,
+            )
+            PillBatteryStyle.IPHONE_VERTICAL -> IPhoneBatteryIndicator(
+                percent = battery,
+                charging = false,
+                vertical = true,
+                tint = LocalContentColor.current,
+            )
             PillBatteryStyle.HORIZONTAL_FILL -> Box(
                 Modifier.size(width = 34.dp, height = 15.dp)
                     .clip(RoundedCornerShape(4.dp))
