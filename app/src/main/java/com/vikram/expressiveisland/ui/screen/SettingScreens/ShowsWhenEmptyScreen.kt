@@ -457,6 +457,8 @@ internal fun ShowsWhenEmptyScreen(
                                                     PillBatteryStyle.ICON_WITH_PERCENTAGE -> "Icon + %"
                                                     PillBatteryStyle.VERTICAL -> "Vertical"
                                                     PillBatteryStyle.HORIZONTAL_FILL -> "Horizontal fill"
+                                                    PillBatteryStyle.IPHONE_HORIZONTAL -> "iPhone horizontal"
+                                                    PillBatteryStyle.IPHONE_VERTICAL -> "iPhone vertical"
                                                 }) })
                                         }
                                     }
