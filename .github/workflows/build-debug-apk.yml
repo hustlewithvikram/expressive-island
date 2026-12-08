@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: Build and publish signed debug APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - name: Checkout
