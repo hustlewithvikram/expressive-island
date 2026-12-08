@@ -19,6 +19,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +53,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -128,7 +134,14 @@ fun EmptyPillContent(
         while (true) {
             val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
             if (level in 0..100) value = level
-            delay(30_000)
+            delay(5_000)
+        }
+    }
+    val isCharging by produceState(false, context) {
+        val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        while (true) {
+            value = runCatching { manager.isCharging }.getOrDefault(false)
+            delay(2_000)
         }
     }
     val now by produceState(System.currentTimeMillis(), context) {
@@ -172,7 +185,7 @@ fun EmptyPillContent(
     Row(Modifier.fillMaxSize().padding(horizontal = (heightDp * 0.30f).dp),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            sweSettings.left.forEach { widget -> SwePillWidget(widget, heightDp, battery, speedBytes, now, context, networkTransport, wifiSignalLevel, mobileSignalLevel) }
+            sweSettings.left.forEach { widget -> SwePillWidget(widget, heightDp, battery, speedBytes, now, context, networkTransport, wifiSignalLevel, mobileSignalLevel, isCharging) }
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
@@ -184,9 +197,107 @@ fun EmptyPillContent(
 
 
 @Composable
+private fun IPhoneBatteryIndicator(
+    percent: Int,
+    charging: Boolean,
+    vertical: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    val fraction = (percent.coerceIn(0, 100) / 100f)
+    val fillColor = when {
+        charging -> Color(0xFF34C759)
+        percent <= 20 -> Color(0xFFFF453A)
+        else -> tint
+    }
+    val outline = tint.copy(alpha = 0.92f)
+    val labelColor = if (fraction > 0.52f && !charging && percent > 20) Color.Black else tint
+
+    Box(
+        modifier = modifier.size(
+            width = if (vertical) 20.dp else 36.dp,
+            height = if (vertical) 30.dp else 17.dp,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = (size.minDimension * 0.085f).coerceAtLeast(1.dp.toPx())
+            if (!vertical) {
+                val terminalW = size.width * 0.075f
+                val bodyRight = size.width - terminalW
+                val body = androidx.compose.ui.geometry.Rect(
+                    stroke / 2, stroke / 2, bodyRight - stroke / 2, size.height - stroke / 2
+                )
+                drawRoundRect(
+                    color = outline,
+                    topLeft = Offset(body.left, body.top),
+                    size = Size(body.width, body.height),
+                    cornerRadius = CornerRadius(size.height * 0.24f),
+                    style = Stroke(stroke),
+                )
+                val inset = stroke * 1.8f
+                val innerWidth = (body.width - inset * 2).coerceAtLeast(0f)
+                clipRect(body.left + inset, body.top + inset, body.right - inset, body.bottom - inset) {
+                    drawRoundRect(
+                        color = fillColor,
+                        topLeft = Offset(body.left + inset, body.top + inset),
+                        size = Size(innerWidth * fraction, (body.height - inset * 2).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius(size.height * 0.16f),
+                    )
+                }
+                drawRoundRect(
+                    color = outline,
+                    topLeft = Offset(bodyRight, size.height * 0.34f),
+                    size = Size(terminalW * 0.65f, size.height * 0.32f),
+                    cornerRadius = CornerRadius(size.height * 0.1f),
+                )
+            } else {
+                val terminalH = size.height * 0.07f
+                val bodyTop = terminalH
+                val body = androidx.compose.ui.geometry.Rect(
+                    stroke / 2, bodyTop + stroke / 2, size.width - stroke / 2, size.height - stroke / 2
+                )
+                drawRoundRect(
+                    color = outline,
+                    topLeft = Offset(body.left, body.top),
+                    size = Size(body.width, body.height),
+                    cornerRadius = CornerRadius(size.width * 0.22f),
+                    style = Stroke(stroke),
+                )
+                val inset = stroke * 1.8f
+                val innerHeight = (body.height - inset * 2).coerceAtLeast(0f)
+                clipRect(body.left + inset, body.top + inset, body.right - inset, body.bottom - inset) {
+                    drawRoundRect(
+                        color = fillColor,
+                        topLeft = Offset(body.left + inset, body.bottom - inset - innerHeight * fraction),
+                        size = Size((body.width - inset * 2).coerceAtLeast(0f), innerHeight * fraction),
+                        cornerRadius = CornerRadius(size.width * 0.14f),
+                    )
+                }
+                drawRoundRect(
+                    color = outline,
+                    topLeft = Offset(size.width * 0.34f, 0f),
+                    size = Size(size.width * 0.32f, terminalH),
+                    cornerRadius = CornerRadius(size.width * 0.08f),
+                )
+            }
+        }
+        Text(
+            text = "$percent",
+            color = labelColor,
+            fontSize = if (vertical) 7.sp else 8.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+
+@Composable
 private fun RowScope.SwePillWidget(
     widget: SweWidget, heightDp: Int, battery: Int, speedBytes: Double, now: Long, context: Context,
-    networkTransport: String, wifiSignalLevel: Int, mobileSignalLevel: Int,
+    networkTransport: String, wifiSignalLevel: Int, mobileSignalLevel: Int, isCharging: Boolean,
 ) {
     val color = LocalContentColor.current
     val simple = widget as? SweSimpleWidget
@@ -208,14 +319,29 @@ private fun RowScope.SwePillWidget(
                 else Text("★", color = color, fontSize = fontSize, fontWeight = fontWeight)
             }
             SweWidgetType.BATTERY -> {
-                val label = when (widget.batteryStyle) {
-                    PillBatteryStyle.PERCENTAGE -> "$battery%"
-                    PillBatteryStyle.ICON_WITH_PERCENTAGE -> "▰ $battery%"
-                    PillBatteryStyle.VERTICAL -> "▮ $battery"
-                    PillBatteryStyle.HORIZONTAL_FILL -> "▰ $battery%"
+                if (widget.batteryStyle == PillBatteryStyle.IPHONE_HORIZONTAL ||
+                    widget.batteryStyle == PillBatteryStyle.IPHONE_VERTICAL
+                ) {
+                    IPhoneBatteryIndicator(
+                        percent = battery,
+                        charging = isCharging,
+                        vertical = widget.batteryStyle == PillBatteryStyle.IPHONE_VERTICAL,
+                        tint = color,
+                        modifier = Modifier.graphicsLayer {
+                            if (widget.animateIcon && isCharging) { scaleX = pulseScale; scaleY = pulseScale }
+                        },
+                    )
+                } else {
+                    val label = when (widget.batteryStyle) {
+                        PillBatteryStyle.PERCENTAGE -> "$battery%"
+                        PillBatteryStyle.ICON_WITH_PERCENTAGE -> "▰ $battery%"
+                        PillBatteryStyle.VERTICAL -> "▮ $battery"
+                        PillBatteryStyle.HORIZONTAL_FILL -> "▰ $battery%"
+                        else -> "$battery%"
+                    }
+                    Text(label, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1,
+                        modifier = Modifier.graphicsLayer { if (widget.animateIcon) { scaleX = pulseScale; scaleY = pulseScale } })
                 }
-                Text(label, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1,
-                    modifier = Modifier.graphicsLayer { if (widget.animateIcon) { scaleX = pulseScale; scaleY = pulseScale } })
             }
             SweWidgetType.SOUND_MODE -> {
                 val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
