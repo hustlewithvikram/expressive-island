@@ -18,7 +18,7 @@ jobs:
   build:
     name: Build and publish signed debug APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
