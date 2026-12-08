@@ -190,7 +190,7 @@ fun EmptyPillContent(
         Spacer(Modifier.weight(1f))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-            sweSettings.right.asReversed().forEach { widget -> SwePillWidget(widget, heightDp, battery, speedBytes, now, context, networkTransport, wifiSignalLevel, mobileSignalLevel) }
+            sweSettings.right.asReversed().forEach { widget -> SwePillWidget(widget, heightDp, battery, speedBytes, now, context, networkTransport, wifiSignalLevel, mobileSignalLevel, isCharging) }
         }
     }
 }
