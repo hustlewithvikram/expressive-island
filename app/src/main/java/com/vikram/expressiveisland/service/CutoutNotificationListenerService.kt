@@ -81,7 +81,7 @@ class CutoutNotificationListenerService : NotificationListenerService() {
     private val callStateMonitor by lazy { CallStateMonitor(this) }
     private var callWatchdogJob: Job? = null
 
-    // Key of the count-down notification currently driving the timer tile, mirroring [currentCallKey].
+    // Key of the timer or stopwatch notification currently driving the timer tile, mirroring [currentCallKey].
     private var currentTimerKey: String? = null
 
     // Key of the media notification the current album cover was lifted from, so the cover is
@@ -651,12 +651,16 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      */
     private fun handleTimer(sbn: StatusBarNotification) {
         val timer = TimerNotificationParser.parse(sbn)
+        val isPaused = timer.endElapsedRealtimeMs == null && timer.pausedRemainingMs != null
+        if (!TimerNotificationParser.mayTakeTile(isPaused, sbn.key, currentTimerKey)) return
+
         RunningTimerBus.update(
             RunningTimer(
                 endElapsedRealtimeMs = timer.endElapsedRealtimeMs,
                 pausedRemainingMs = timer.pausedRemainingMs,
                 label = timer.label,
                 actions = timer.actions,
+                countsUp = timer.countsUp,
             ),
         )
         if (sbn.key != currentTimerKey) {

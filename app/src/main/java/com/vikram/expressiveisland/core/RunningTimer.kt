@@ -41,4 +41,6 @@ data class RunningTimer(
      * updating this bus — on every such change, so the overlay can keep the shown chips in step.
      */
     val actions: List<CutoutSignal.Notification.Action> = emptyList(),
+    /** True when the notification represents elapsed time (stopwatch) rather than remaining time. */
+    val countsUp: Boolean = false,
 )

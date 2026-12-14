@@ -1,4 +1,4 @@
-name: Build Debug APK (Signed)
+name: Build Debug APK (Signed) # Validates the current dev branch after Smart Widget updates
 
 on:
   push:
@@ -17,8 +17,8 @@ concurrency:
 jobs:
   build:
     name: Build and publish signed debug APK
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4

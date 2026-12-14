@@ -124,6 +124,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.lottie.compose)
+    implementation("sh.calvin.reorderable:reorderable:3.1.0")
 
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
