@@ -1,3 +1,8 @@
+---
+title: Privacy Policy — Expressive Island
+permalink: /privacy-policy/
+---
+
 # Privacy Policy — Expressive Island
 
 **Effective date:** 14 December 2026  
