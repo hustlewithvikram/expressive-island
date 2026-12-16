@@ -11,7 +11,7 @@ android {
         applicationId = "com.vikram.expressiveisland"
         minSdk = 29
         targetSdk = 36
-        versionCode = 8
+        versionCode = 9
         versionName = "0.1.8"
         buildConfigField("String", "BUILD_RUN_NUMBER", "\"${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
         buildConfigField("String", "BUILD_RUN_ID", "\"${System.getenv("GITHUB_RUN_ID") ?: ""}\"")
